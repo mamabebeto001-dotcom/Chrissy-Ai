@@ -1,6 +1,7 @@
 import httpx
 from app.core.config import Settings
 from app.schemas.chat import ChatRequest
+from app.services.language import language_instruction
 
 
 class AIProviderError(RuntimeError):
@@ -19,8 +20,15 @@ async def generate_reply(payload: ChatRequest, settings: Settings) -> tuple[str,
             True,
         )
 
+    system_instruction = language_instruction(payload.language)
+    messages = [m.model_dump() for m in payload.messages]
+    if messages and messages[0]["role"] == "system":
+        messages[0]["content"] += "\n\n" + system_instruction
+    else:
+        messages.insert(0, {"role": "system", "content": system_instruction})
+
     url = settings.ai_base_url.rstrip("/") + "/chat/completions"
-    body = {"model": settings.ai_model, "messages": [m.model_dump() for m in payload.messages], "temperature": 0.4}
+    body = {"model": settings.ai_model, "messages": messages, "temperature": 0.4}
     headers = {"Authorization": f"Bearer {settings.ai_api_key}"}
     try:
         async with httpx.AsyncClient(timeout=settings.ai_timeout_seconds) as client:
