@@ -102,11 +102,11 @@ def test_health():
   "type": "module",
   "scripts": {"dev": "vite --host 0.0.0.0", "build": "tsc --noEmit && vite build", "preview": "vite preview --host 0.0.0.0"},
   "dependencies": {"@vitejs/plugin-react": "latest", "vite": "latest", "typescript": "latest", "react": "latest", "react-dom": "latest"},
-  "devDependencies": {}
+  "devDependencies": {"@types/react": "latest", "@types/react-dom": "latest"}
 }
 """},
         {"path": "frontend/index.html", "content": f'<!doctype html>\n<html lang="en"><head><meta charset="UTF-8" /><meta name="viewport" content="width=device-width, initial-scale=1.0" /><title>{escape(title)}</title></head><body><div id="root"></div><script type="module" src="/src/main.tsx"></script></body></html>\n'},
-        {"path": "frontend/tsconfig.json", "content": """{"compilerOptions":{"target":"ES2020","useDefineForClassFields":true,"lib":["ES2020","DOM","DOM.Iterable"],"module":"ESNext","skipLibCheck":true,"moduleResolution":"Bundler","resolveJsonModule":true,"isolatedModules":true,"noEmit":true,"jsx":"react-jsx","strict":true},"include":["src"]}
+        {"path": "frontend/tsconfig.json", "content": """{"compilerOptions":{"target":"ES2020","useDefineForClassFields":true,"lib":["ES2020","DOM","DOM.Iterable"],"module":"ESNext","skipLibCheck":true,"moduleResolution":"Bundler","resolveJsonModule":true,"isolatedModules":true,"noEmit":true,"jsx":"react-jsx","strict":true,"types":["vite/client"]},"include":["src"]}
 """},
         {"path": "frontend/vite.config.ts", "content": 'import { defineConfig } from "vite";\nimport react from "@vitejs/plugin-react";\nexport default defineConfig({ plugins: [react()] });\n'},
         {"path": "frontend/src/main.tsx", "content": """import React from "react";
