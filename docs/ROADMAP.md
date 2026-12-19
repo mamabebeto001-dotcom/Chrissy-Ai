@@ -7,7 +7,8 @@
 - Language instruction utilities for Kinyarwanda, English, French, Swahili, Spanish, Portuguese, Arabic and Chinese.
 - Text chunking and lexical retrieval baseline.
 - Deterministic static-web project starter endpoint.
-- Text-only file extraction endpoint with extension and size limits.
+- In-memory extraction for UTF-8 source files plus PDF, DOCX and XLSX; 10 MiB upload limit and no permanent upload storage.
+- Chat UI document attachment sends extracted text into the prompt; text is capped at 24,000 characters in the browser.
 - GitHub Actions CI workflow.
 
 ## Database and account foundation delivered
@@ -19,9 +20,9 @@
 - Conversation endpoints scope every read and write to the authenticated account.
 
 ## Next milestones
-1. Alembic migration environment and initial schema migration; add isolated auth/conversation integration tests.
+1. Verify Alembic migrations and CI; add frontend build and end-to-end auth/chat tests.
 2. Refresh-token rotation, rate limits, audit events, password reset and account lifecycle.
-3. File upload pipeline with malware scanning, MIME verification, PDF/DOCX/XLSX extraction and storage quotas.
+3. Harden file uploads with malware scanning, MIME/signature verification, archive-bomb defenses, quotas and optional private object storage.
 4. Embeddings and persistent vector search with citations and per-user access controls.
 5. Tool orchestration for repository inspection, code generation, tests, packaging and safe project export.
 6. Streaming responses, cancellation, retry policy, usage metering and observability.
