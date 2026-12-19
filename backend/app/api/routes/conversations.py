@@ -1,0 +1,57 @@
+from typing import Annotated
+from fastapi import APIRouter, Depends, HTTPException, Response, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+from app.api.deps import get_current_user
+from app.db.database import get_db
+from app.db.models import Conversation, StoredMessage, User
+from app.schemas.conversations import ConversationCreate, ConversationDetail, ConversationResponse, MessageCreate, MessageResponse
+
+router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+@router.get("", response_model=list[ConversationResponse])
+def list_conversations(db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(get_current_user)]):
+    return list(db.scalars(select(Conversation).where(Conversation.user_id == user.id).order_by(Conversation.updated_at.desc())))
+
+
+@router.post("", response_model=ConversationResponse, status_code=status.HTTP_201_CREATED)
+def create_conversation(payload: ConversationCreate, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(get_current_user)]):
+    conversation = Conversation(user_id=user.id, title=payload.title.strip() or "New conversation")
+    db.add(conversation)
+    db.commit()
+    db.refresh(conversation)
+    return conversation
+
+
+def _owned_conversation(db: Session, conversation_id: str, user_id: str) -> Conversation:
+    conversation = db.scalar(select(Conversation).options(selectinload(Conversation.messages)).where(Conversation.id == conversation_id, Conversation.user_id == user_id))
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    return conversation
+
+
+@router.get("/{conversation_id}", response_model=ConversationDetail)
+def get_conversation(conversation_id: str, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(get_current_user)]):
+    return _owned_conversation(db, conversation_id, user.id)
+
+
+@router.post("/{conversation_id}/messages", response_model=MessageResponse, status_code=status.HTTP_201_CREATED)
+def add_message(conversation_id: str, payload: MessageCreate, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(get_current_user)]):
+    conversation = _owned_conversation(db, conversation_id, user.id)
+    message = StoredMessage(conversation_id=conversation.id, role=payload.role, content=payload.content)
+    db.add(message)
+    conversation.updated_at = message.created_at
+    db.commit()
+    db.refresh(message)
+    return message
+
+
+@router.delete("/{conversation_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_conversation(conversation_id: str, db: Annotated[Session, Depends(get_db)], user: Annotated[User, Depends(get_current_user)]):
+    conversation = db.scalar(select(Conversation).where(Conversation.id == conversation_id, Conversation.user_id == user.id))
+    if conversation is None:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    db.delete(conversation)
+    db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
