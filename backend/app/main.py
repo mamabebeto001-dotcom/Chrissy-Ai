@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.api.routes.auth import router as auth_router
 from app.api.routes.chat import router as chat_router
+from app.api.routes.code import router as code_router
 from app.api.routes.conversations import router as conversations_router
 from app.api.routes.projects import router as projects_router
 from app.api.routes.system import router as system_router
@@ -27,6 +28,7 @@ async def health() -> dict[str, str]:
 app.include_router(system_router)
 app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(chat_router, prefix=settings.api_prefix)
+app.include_router(code_router, prefix=settings.api_prefix)
 app.include_router(conversations_router, prefix=settings.api_prefix)
 app.include_router(projects_router, prefix=settings.api_prefix)
 app.include_router(files_router, prefix=settings.api_prefix)
