@@ -93,7 +93,7 @@ export default function App() {
       if (!response.ok) throw new Error(data.detail || `Upload failed (${response.status})`);
       const extracted = (data.text || "").slice(0, 24000);
       if (!extracted.trim()) throw new Error("No readable text was found in this file.");
-      setInput(current => (current ? current + "\\n\\n" : "") + `Please analyze this file: ${file.name}\\n\\n` + extracted);
+      setInput(current => (current ? current + "\n\n" : "") + `Please analyze this file: ${file.name}\n\n` + extracted);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read this file."); }
     finally { setUploading(false); }
   }
