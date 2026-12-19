@@ -6,7 +6,7 @@
 - Health endpoints, typed chat payloads and baseline service tests.
 - Language instruction utilities for Kinyarwanda, English, French, Swahili, Spanish, Portuguese, Arabic and Chinese.
 - Text chunking and lexical retrieval baseline.
-- Deterministic static-web project starter endpoint.
+- Deterministic static-web and full-stack React/Vite + FastAPI starter project generators.\n- Safe in-memory ZIP export endpoint for generated starter projects, with file/path/size limits.\n- Chat workspace button downloads a runnable full-stack starter ZIP.
 - In-memory extraction for UTF-8 source files plus PDF, DOCX and XLSX; 10 MiB upload limit and no permanent upload storage.
 - Chat UI document attachment sends extracted text into the prompt; text is capped at 24,000 characters in the browser.
 - GitHub Actions CI workflow.
@@ -24,7 +24,7 @@
 2. Refresh-token rotation, rate limits, audit events, password reset and account lifecycle.
 3. Harden file uploads with malware scanning, MIME/signature verification, archive-bomb defenses, quotas and optional private object storage.
 4. Embeddings and persistent vector search with citations and per-user access controls.
-5. Tool orchestration for repository inspection, code generation, tests, packaging and safe project export.
+5. Tool orchestration for repository inspection, AI-assisted code generation, tests, packaging and safe project export.
 6. Streaming responses, cancellation, retry policy, usage metering and observability.
 7. Production deployment, backups, disaster recovery, load tests and security review.
 
