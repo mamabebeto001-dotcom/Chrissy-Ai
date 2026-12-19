@@ -13,4 +13,9 @@ async def chat(payload: ChatRequest) -> ChatResponse:
         answer, model, demo = await generate_reply(payload, settings)
     except AIProviderError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
-    return ChatResponse(message=answer, model=model, provider="local-demo" if demo else "openai-compatible", demo_mode=demo)
+    return ChatResponse(
+        message=answer,
+        model=model,
+        provider="local-demo" if demo else "openai-compatible",
+        demo_mode=demo,
+    )
