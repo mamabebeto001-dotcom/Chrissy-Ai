@@ -7,6 +7,7 @@ class Settings(BaseSettings):
     app_env: str = "development"
     api_prefix: str = "/api/v1"
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
+    database_url: str = "sqlite:///./chrissy_ai.db"
     ai_base_url: str = ""
     ai_api_key: str = ""
     ai_model: str = ""
