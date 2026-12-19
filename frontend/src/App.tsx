@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { ArrowUp, Bot, LogIn, LogOut, Plus, Sparkles, UserRound } from "lucide-react";
+import { ArrowUp, Bot, FileUp, LogIn, LogOut, Plus, Sparkles, UserRound } from "lucide-react";
 
 type Message = { role: "user" | "assistant"; content: string };
 type User = { id: string; email: string };
@@ -37,7 +37,7 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [conversationId, setConversationId] = useState("");
-  const [history, setHistory] = useState<Conversation[]>([]);
+  const [history, setHistory] = useState<Conversation[]>([]);\n  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -82,7 +82,7 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function sendMessage() {
+  async function uploadFile(file?: File) {\n    if (!file || uploading) return;\n    setUploading(true); setError("");\n    try {\n      const form = new FormData(); form.append("file", file);\n      const response = await fetch(API + "/files/extract-text", { method: "POST", body: form });\n      const data = await response.json() as { text?: string; detail?: string; filename?: string };\n      if (!response.ok) throw new Error(data.detail || `Upload failed (${response.status})`);\n      const extracted = (data.text || "").slice(0, 24000);\n      if (!extracted.trim()) throw new Error("No readable text was found in this file.");\n      setInput(current => (current ? current + "\\n\\n" : "") + `Please analyze this file: ${file.name}\\n\\n` + extracted);\n    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read this file."); }\n    finally { setUploading(false); }\n  }\n\n  async function sendMessage() {
     const value = input.trim();
     if (!value || busy) return;
     const next: Message[] = [...messages, { role: "user", content: value }];
@@ -133,7 +133,7 @@ export default function App() {
         </div></div> : <div className="messages">{messages.map((message, index) => <article className={message.role} key={index}><div className="message-avatar">{message.role === "assistant" ? <Sparkles size={16} /> : "Y"}</div><div><b>{message.role === "assistant" ? "Chrissy" : "You"}</b><p>{message.content}</p></div></article>)}{busy && <p className="typing">Chrissy is thinking…</p>}</div>}
         {error && <p className="error" role="alert">{error}</p>}
       </div>
-      <div className="composer-wrap"><form className="composer" onSubmit={handleSubmit}><textarea value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Message Chrissy…" rows={1} aria-label="Message Chrissy" /><button disabled={!input.trim() || busy} aria-label="Send"><ArrowUp /></button></form><p className="disclaimer">Chrissy AI can make mistakes. Verify important information.</p></div>
+      <div className="composer-wrap"><form className="composer" onSubmit={handleSubmit}><label className="upload-button" title="Attach a document"><FileUp size={18}/><input type="file" accept=".txt,.md,.csv,.json,.py,.js,.ts,.tsx,.jsx,.html,.css,.yaml,.yml,.xml,.pdf,.docx,.xlsx" onChange={event => { void uploadFile(event.target.files?.[0]); event.currentTarget.value = ""; }} /></label><textarea value={input} onChange={event => setInput(event.target.value)} onKeyDown={event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); void sendMessage(); } }} placeholder="Message Chrissy…" rows={1} aria-label="Message Chrissy" /><button disabled={!input.trim() || busy} aria-label="Send"><ArrowUp /></button></form><p className="disclaimer">{uploading ? "Reading your document…" : "Attach TXT, PDF, DOCX or XLSX files. Chrissy can make mistakes; verify important information."}</p></div>
     </section>
     {authOpen && <div className="modal-backdrop" onClick={() => setAuthOpen(false)}><section className="auth-modal" onClick={event => event.stopPropagation()}><button className="modal-close" onClick={() => setAuthOpen(false)}>×</button><div className="hero-icon"><UserRound/></div><h2>{authMode === "login" ? "Welcome back" : "Create your account"}</h2><p>Save your conversations and access them on your devices.</p><form onSubmit={authenticate}><label>Email<input type="email" required autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com"/></label><label>Password<input type="password" required minLength={authMode === "register" ? 8 : 1} autoComplete={authMode === "login" ? "current-password" : "new-password"} value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters"/></label><button className="auth-submit" disabled={busy}>{busy ? "Please wait…" : authMode === "login" ? "Sign in" : "Create account"}</button></form><button className="auth-switch" onClick={() => setAuthMode(authMode === "login" ? "register" : "login")}>{authMode === "login" ? "New to Chrissy? Create an account" : "Already registered? Sign in"}</button></section></div>}
   </main>;
