@@ -37,7 +37,8 @@ export default function App() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [conversationId, setConversationId] = useState("");
-  const [history, setHistory] = useState<Conversation[]>([]);\n  const [uploading, setUploading] = useState(false);
+  const [history, setHistory] = useState<Conversation[]>([]);
+  const [uploading, setUploading] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -82,7 +83,22 @@ export default function App() {
     finally { setBusy(false); }
   }
 
-  async function uploadFile(file?: File) {\n    if (!file || uploading) return;\n    setUploading(true); setError("");\n    try {\n      const form = new FormData(); form.append("file", file);\n      const response = await fetch(API + "/files/extract-text", { method: "POST", body: form });\n      const data = await response.json() as { text?: string; detail?: string; filename?: string };\n      if (!response.ok) throw new Error(data.detail || `Upload failed (${response.status})`);\n      const extracted = (data.text || "").slice(0, 24000);\n      if (!extracted.trim()) throw new Error("No readable text was found in this file.");\n      setInput(current => (current ? current + "\\n\\n" : "") + `Please analyze this file: ${file.name}\\n\\n` + extracted);\n    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read this file."); }\n    finally { setUploading(false); }\n  }\n\n  async function sendMessage() {
+  async function uploadFile(file?: File) {
+    if (!file || uploading) return;
+    setUploading(true); setError("");
+    try {
+      const form = new FormData(); form.append("file", file);
+      const response = await fetch(API + "/files/extract-text", { method: "POST", body: form });
+      const data = await response.json() as { text?: string; detail?: string; filename?: string };
+      if (!response.ok) throw new Error(data.detail || `Upload failed (${response.status})`);
+      const extracted = (data.text || "").slice(0, 24000);
+      if (!extracted.trim()) throw new Error("No readable text was found in this file.");
+      setInput(current => (current ? current + "\\n\\n" : "") + `Please analyze this file: ${file.name}\\n\\n` + extracted);
+    } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read this file."); }
+    finally { setUploading(false); }
+  }
+
+  async function sendMessage() {
     const value = input.trim();
     if (!value || busy) return;
     const next: Message[] = [...messages, { role: "user", content: value }];
