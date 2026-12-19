@@ -38,7 +38,7 @@ export default function App() {
   const [password, setPassword] = useState("");
   const [conversationId, setConversationId] = useState("");
   const [history, setHistory] = useState<Conversation[]>([]);
-  const [uploading, setUploading] = useState(false);
+  const [uploading, setUploading] = useState(false);\n  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     if (!token) {
@@ -81,6 +81,30 @@ export default function App() {
       setConversationId(id); setMessages(data.messages);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not open conversation."); }
     finally { setBusy(false); }
+  }
+
+  async function generateProject() {
+    if (generating) return;
+    setGenerating(true); setError("");
+    try {
+      const response = await fetch(API + "/projects/generate-zip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Chrissy Fullstack App", template: "fullstack" }),
+      });
+      if (!response.ok) {
+        const data = await response.json().catch(() => null) as { detail?: string } | null;
+        throw new Error(data?.detail || "Project generation failed.");
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url; anchor.download = "chrissy-fullstack-app.zip";
+      document.body.appendChild(anchor); anchor.click(); anchor.remove();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Could not generate project.");
+    } finally { setGenerating(false); }
   }
 
   async function uploadFile(file?: File) {
@@ -133,7 +157,7 @@ export default function App() {
   return <main className="shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Sparkles /></span>chrissy<span className="brand-ai">.ai</span></div>
-      <button className="new-chat" onClick={newChat}><Plus size={17} /> New chat</button>
+      <button className="new-chat" onClick={newChat}><Plus size={17} /> New chat</button>\n      <button className="new-chat" onClick={() => void generateProject()} disabled={generating}><FileUp size={17} /> {generating ? "Building ZIP…" : "Generate full-stack ZIP"}</button>
       <p className="side-label">YOUR WORKSPACE</p>
       <div className="history-list">{history.map(item => <button key={item.id} className={conversationId === item.id ? "history-item active" : "history-item"} onClick={() => void openConversation(item.id)}>{item.title}</button>)}</div>
       <p className="side-note">{token ? "Your chats are synced to your account." : "Sign in to sync conversations across devices."}</p>
