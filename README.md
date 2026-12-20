@@ -43,6 +43,7 @@ Set `VITE_API_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local` if the 
 - `POST /api/v1/auth/register` — create an account and receive an access token.
 - `POST /api/v1/auth/login` — sign in and receive an access token.
 - `GET /api/v1/auth/me` — retrieve the authenticated account.
+- `GET /api/v1/models/status` — check whether the configured local Ollama model server is reachable (does not expose secrets).
 - `GET /api/v1/conversations` — list the current account's conversations.
 - `POST /api/v1/conversations` — create a conversation.
 - `GET /api/v1/conversations/{id}` — read a conversation and its messages.
