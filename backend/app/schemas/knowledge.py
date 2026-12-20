@@ -8,6 +8,7 @@ class DocumentResponse(BaseModel):
     character_count: int
     created_at: datetime
     chunk_count: int
+    embedding_status: str = "not_configured"
 
 class SearchRequest(BaseModel):
     query: str = Field(min_length=1, max_length=1000)
