@@ -1,26 +1,44 @@
-from pathlib import Path
-from fastapi import APIRouter
-from app.services.chrissy_runtime import MODEL_DIR
+"""Native ChrissyGPT readiness endpoint.
 
-router=APIRouter(prefix="/models",tags=["models"])
+A checkpoint is only reported as trained after the same strict loader used by
+inference has validated its metadata, tokenizer and weight tensors.
+"""
+from fastapi import APIRouter
+
+from app.services.chrissy_runtime import (
+    MODEL_DIR,
+    NativeModelUnavailable,
+    load_model,
+)
+
+router = APIRouter(prefix="/models", tags=["models"])
+
 
 @router.get("/status")
-async def model_status()->dict[str,object]:
-    config=MODEL_DIR/"config.json"; weights=MODEL_DIR/"model.pt"; tokenizer=MODEL_DIR/"tokenizer.json"
-    ready=config.is_file() and weights.is_file() and tokenizer.is_file()
-    details={}
-    if config.is_file():
-        import json
-        try: details=json.loads(config.read_text(encoding="utf-8"))
-        except (OSError,ValueError): details={}
+async def model_status() -> dict[str, object]:
+    try:
+        _, _, details, _ = load_model()
+    except NativeModelUnavailable as exc:
+        return {
+            "runtime": "chrissy-native",
+            "private_mode": True,
+            "configured": False,
+            "reachable": False,
+            "trained": False,
+            "model": None,
+            "architecture": None,
+            "checkpoint_directory": str(MODEL_DIR),
+            "message": str(exc) + " No third-party model is used as fallback.",
+        }
+
     return {
-        "runtime":"chrissy-native",
-        "private_mode":True,
-        "configured":ready,
-        "reachable":ready,
-        "trained":ready,
-        "model":"ChrissyGPT" if ready else None,
-        "architecture":details or None,
-        "checkpoint_directory":"models/chrissy-small",
-        "message":"Chrissy's own checkpoint is ready." if ready else "Chrissy's proprietary model has not been trained or installed yet. No third-party model is used as fallback."
+        "runtime": "chrissy-native",
+        "private_mode": True,
+        "configured": True,
+        "reachable": True,
+        "trained": True,
+        "model": "ChrissyGPT",
+        "architecture": details,
+        "checkpoint_directory": str(MODEL_DIR),
+        "message": "Chrissy's native checkpoint passed metadata, tokenizer and weight validation.",
     }
