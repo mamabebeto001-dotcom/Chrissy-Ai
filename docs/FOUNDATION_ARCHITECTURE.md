@@ -25,6 +25,7 @@
 ## 3. API surface
 
 - `/health`: liveness.
+- `/health/ready`: readiness probe that verifies a database query and returns 503 when the database is unavailable.
 - `/api/v1/auth/register`, `/login`, `/me`: account lifecycle and authenticated identity.
 - `/api/v1/conversations`: create/list conversations; retrieve owned history; append messages; delete owned conversation. List and message-history endpoints support bounded offset/limit pagination (maximum page size 100). Each conversation is capped at 500 stored messages.
 - `/api/v1/chat`: chat request and native model response.
@@ -46,6 +47,8 @@
 ## 5. Security and resource controls already present
 
 - Passwords are hashed; authentication uses signed bearer tokens.
+- Production configuration rejects the development JWT secret, secrets shorter than 32 characters, and wildcard CORS origins.
+- Token lifetime, generation-token limit and embedding timeout are validated against safe bounds.
 - Conversation and document endpoints enforce ownership.
 - Client-supplied system prompts are rejected.
 - Chat messages have per-message and total-context character limits, and the number of turns is bounded.
@@ -53,6 +56,8 @@
 - Uploaded filenames are sanitized.
 - Knowledge retrieval has candidate, snippet-count, and snippet-length limits. The standalone knowledge search is bounded to 2,000 candidate chunks, and document listing is capped at 100 records per response.
 - Project ZIP generation limits file count and total uncompressed content and validates generated paths.
+- Native checkpoint metadata is validated before model allocation; dimensions and estimated parameter count are bounded, metadata file sizes are capped, and checkpoint weights are limited to 512 MiB.
+- Readiness checks database connectivity rather than reporting ready unconditionally.
 - CI runs backend tests, smoke tests, frontend build, Python compilation, and notebook JSON validation.
 
 ## 6. Native model and training pipeline
