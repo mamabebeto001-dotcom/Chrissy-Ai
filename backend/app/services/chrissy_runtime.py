@@ -50,7 +50,7 @@ def validate_checkpoint_config(cfg: object) -> dict[str, int]:
     estimated_parameters = 12 * layers * width * width + 2 * width * 258 + context * width
     if estimated_parameters > MAX_MODEL_PARAMETERS:
         raise NativeModelUnavailable(
-            f"Checkpoint exceeds the {MAX_MODEL_PARAMETERS:,}-parameter runtime safety limit."
+            f"Checkpoint exceeds the {MAX_MODEL_PARAMETERS:,}-parameter budget; parameter safety limit reached."
         )
     return dimensions
 
