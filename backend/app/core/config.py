@@ -34,6 +34,8 @@ class Settings(BaseSettings):
             raise ValueError("CHRISSY_MAX_NEW_TOKENS must be between 1 and 8192")
         if self.embedding_timeout_seconds <= 0 or self.embedding_timeout_seconds > 300:
             raise ValueError("EMBEDDING_TIMEOUT_SECONDS must be greater than 0 and at most 300")
+        if self.jwt_algorithm not in {"HS256", "HS384", "HS512"}:
+            raise ValueError("JWT_ALGORITHM must be one of HS256, HS384, or HS512")
 
         if self.app_env in {"production", "prod"}:
             if self.jwt_secret_key == _DEVELOPMENT_SECRET or len(self.jwt_secret_key) < 32:
