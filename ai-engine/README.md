@@ -11,7 +11,7 @@ to another model.
 - `backend/app/services/knowledge.py`: lexical private-document retrieval.
 - `backend/app/services/embeddings.py`: explicitly disabled until a proprietary
   Chrissy embedding encoder exists.
-- `scripts/train_from_scratch.py`: random-init model, tokenizer, training and evaluation.
+- `scripts/pretrain_from_scratch.py`: raw-text foundation training from random initialization.\n- `scripts/instruction_tune.py`: supervised training that continues from Chrissy's own foundation checkpoint.
 - `evaluation/`: future quality/safety benchmark harness.
 
 External model/provider integrations may be added later as optional, explicit
