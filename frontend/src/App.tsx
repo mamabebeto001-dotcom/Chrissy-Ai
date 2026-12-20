@@ -41,7 +41,8 @@ export default function App() {
   const [history, setHistory] = useState<Conversation[]>([]);
   const [uploading, setUploading] = useState(false);
   const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
-  const [knowledgeCount, setKnowledgeCount] = useState(0);\n  const [generating, setGenerating] = useState(false);
+  const [knowledgeCount, setKnowledgeCount] = useState(0);
+  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     request<ModelStatus>("/models/status").then(setModelStatus).catch(() => setModelStatus(null));
