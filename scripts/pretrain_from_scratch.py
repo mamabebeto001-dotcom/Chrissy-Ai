@@ -21,7 +21,7 @@ class Windows(Dataset):
         self.ids=torch.tensor([*encode("\n\n".join(pieces)),257],dtype=torch.long)
         if len(self.ids)<context+2: raise ValueError(f"Each split needs at least {context+1} bytes")
         self.context=context
-    def __len__(self): return max(0,(len(self.ids)-2)//self.context)
+    def __len__(self): return max(0,(len(self.ids)-1)//self.context)
     def __getitem__(self,index):
         start=index*self.context
         x=self.ids[start:start+self.context]; return x,self.ids[start+1:start+self.context+1]
@@ -36,11 +36,14 @@ def main():
     p.add_argument("--learning-rate",type=float,default=3e-4); p.add_argument("--seed",type=int,default=42)
     a=p.parse_args()
     if min(a.epochs,a.batch_size,a.context,a.width,a.layers,a.heads)<=0 or a.width%a.heads: p.error("Invalid model/training dimensions")
+    if not math.isfinite(a.learning_rate) or a.learning_rate <= 0: p.error("--learning-rate must be a finite positive number")
     random.seed(a.seed); torch.manual_seed(a.seed)
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
     train=DataLoader(Windows(a.train,a.context),batch_size=a.batch_size,shuffle=True,drop_last=True)
-    valid=DataLoader(Windows(a.validation,a.context),batch_size=a.batch_size)
+    validation_data=Windows(a.validation,a.context)
+    valid=DataLoader(validation_data,batch_size=a.batch_size)
     if not len(train): p.error("Training corpus is too small for one full batch")
+    if not len(validation_data): p.error("Validation corpus is too small for one complete context window; refusing to report a misleading validation loss")
     model=ChrissyGPT(width=a.width,layers=a.layers,heads=a.heads,context=a.context).to(device)
     opt=torch.optim.AdamW(model.parameters(),lr=a.learning_rate,weight_decay=.1)
     @torch.no_grad()
