@@ -1,13 +1,16 @@
 import hashlib
+import json
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 from app.api.deps import get_current_user
+from app.core.config import get_settings
 from app.db.database import get_db
 from app.db.models import KnowledgeChunk, KnowledgeDocument, User
 from app.schemas.knowledge import DocumentResponse, SearchHit, SearchRequest
+from app.services.embeddings import EmbeddingError, embed_texts
 from app.services.file_text import MAX_TEXT_BYTES, extract_document_text
-from app.services.knowledge import split_document, search_chunks
+from app.services.knowledge import split_document, search_chunks, rank_vector_results
 
 router = APIRouter(prefix="/knowledge", tags=["knowledge"])
 
@@ -27,12 +30,21 @@ async def ingest_document(file: UploadFile = File(...), db: Session = Depends(ge
     existing = db.scalar(select(KnowledgeDocument).where(KnowledgeDocument.user_id == user.id, KnowledgeDocument.content_hash == digest))
     if existing:
         raise HTTPException(status_code=409, detail={"message": "This document is already in your knowledge base", "document_id": existing.id})
+    pieces = split_document(extracted, filename)
+    vectors = None
+    embedding_error = False
+    try:
+        vectors = await embed_texts(pieces, get_settings())
+    except EmbeddingError:
+        embedding_error = True
     document = KnowledgeDocument(user_id=user.id, filename=filename, content_hash=digest, character_count=len(extracted))
-    document.chunks = [KnowledgeChunk(position=i, content=chunk) for i, chunk in enumerate(split_document(extracted, filename))]
+    document.chunks = [KnowledgeChunk(position=i, content=piece, embedding=json.dumps(vectors[i]) if vectors else None) for i, piece in enumerate(pieces)]
     db.add(document)
     db.commit()
     db.refresh(document)
-    return _document_response(document)
+    response = _document_response(document)
+    response.model_extra = {"embedding_status": "unavailable" if embedding_error else ("indexed" if vectors else "not_configured")}
+    return response
 
 @router.get("/documents", response_model=list[DocumentResponse])
 def list_documents(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
@@ -48,14 +60,27 @@ def delete_document(document_id: str, db: Session = Depends(get_db), user: User 
     db.commit()
 
 @router.post("/search", response_model=list[SearchHit])
-def search_knowledge(payload: SearchRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
+async def search_knowledge(payload: SearchRequest, db: Session = Depends(get_db), user: User = Depends(get_current_user)):
     query = payload.query.strip()
-    if not query or len(query) > 1000:
-        raise HTTPException(status_code=422, detail="Query must contain 1-1000 characters")
-    limit = min(max(payload.limit, 1), 20)
-    rows = db.execute(select(KnowledgeChunk.document_id, KnowledgeDocument.filename, KnowledgeChunk.id, KnowledgeChunk.content)
+    if not query:
+        raise HTTPException(status_code=422, detail="Query cannot be empty")
+    limit = payload.limit
+    rows = db.execute(select(KnowledgeChunk.document_id, KnowledgeDocument.filename, KnowledgeChunk.id, KnowledgeChunk.content, KnowledgeChunk.embedding)
         .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)
         .where(KnowledgeDocument.user_id == user.id)).all()
-    ranked = search_chunks(query, [(r[0], r[1], r[3]) for r in rows])
+    if payload.mode in {"hybrid", "semantic"}:
+        try:
+            query_vector = (await embed_texts([query], get_settings()))[0]
+            vector_rows = [(r[0], r[1], r[3], json.loads(r[4]) if r[4] else None) for r in rows]
+            ranked = rank_vector_results(query_vector, vector_rows, limit)
+            ids = {(r[0], r[3]): r[2] for r in rows}
+            if ranked:
+                return [SearchHit(document_id=d, filename=f, chunk_id=ids[(d, c)], content=c, score=score, retrieval="semantic") for d, f, c, score in ranked]
+            if payload.mode == "semantic":
+                return []
+        except (EmbeddingError, ValueError, TypeError):
+            if payload.mode == "semantic":
+                raise HTTPException(status_code=503, detail="Local embedding model is unavailable; start Ollama and pull the configured embedding model.")
+    lexical = search_chunks(query, [(r[0], r[1], r[3]) for r in rows])
     ids = {(r[0], r[3]): r[2] for r in rows}
-    return [SearchHit(document_id=d, filename=f, chunk_id=ids[(d, c)], content=c, score=s) for d, f, c, s in ranked[:limit]]
+    return [SearchHit(document_id=d, filename=f, chunk_id=ids[(d, c)], content=c, score=float(score), retrieval="lexical") for d, f, c, score in lexical[:limit]]
