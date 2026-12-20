@@ -7,7 +7,7 @@ A multilingual AI workspace designed for conversations, file-aware assistance, a
 - API: Python, FastAPI, Pydantic
 - Database: SQLAlchemy, SQLite locally, PostgreSQL supported
 - Authentication: Argon2 password hashing and signed JWT bearer tokens
-- AI: configurable OpenAI-compatible chat endpoint (provider credentials stay on the server)
+- AI: local-first OpenAI-compatible model endpoint (Ollama supported); private mode is enabled by default
 - Quality: pytest, typed API contracts, GitHub Actions
 
 ## Quick start
@@ -58,7 +58,7 @@ Configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the backend environment
 Run `alembic upgrade head` from the `backend` directory to create or update tables. Use `alembic downgrade -1` to reverse the latest migration in development. Back up production data before any migration rollback.
 
 ## Security
-- Never put provider API keys in frontend variables.
+- Never put provider API keys in frontend variables.\n- Keep `PRIVATE_AI_MODE=true` for on-device inference; remote model routing requires an explicit opt-out.
 - Keep `.env` files out of Git.
 - Replace the example JWT secret with a unique random secret in every deployment.
 - Configure explicit production CORS origins.
@@ -66,4 +66,4 @@ Run `alembic upgrade head` from the `backend` directory to create or update tabl
 - Use database backups and restrict database credentials.
 
 ## Current scope
-Authentication and server-side conversation storage APIs are implemented as backend foundations. The current frontend still has browser-local chat persistence and is not yet wired to account login or the conversation endpoints. PDF/DOCX/XLSX extraction, vector RAG, streaming, full coding-agent execution, and production deployment hardening remain future milestones.
+Authentication and server-side conversation storage APIs are implemented as backend foundations. The current frontend still has browser-local chat persistence and is not yet wired to account login or the conversation endpoints. Vector RAG, streaming, full coding-agent execution, and production deployment hardening remain future milestones.
