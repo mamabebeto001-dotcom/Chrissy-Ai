@@ -3,6 +3,21 @@
   "policy": "Metadata only; check current dataset cards, licenses, provenance, splits and size before use.",
   "datasets": [
     {
+      "key": "kinyarwanda_monolingual",
+      "repo_id": "mbazaNLP/kinyarwanda_monolingual_v01.1",
+      "task": [
+        "foundation_pretraining",
+        "kinyarwanda_language_modeling"
+      ],
+      "languages": [
+        "rw"
+      ],
+      "license": "CC-BY-4.0",
+      "license_review_required": true,
+      "training_allowed": true,
+      "notes": "Dataset card reports 1,068,161 documents, 63,001,765 words and about 488 MB. Card permits computer-based processing primarily for AI training; original text copyright remains with authors. Attribute Mbaza NLP Community, retain provenance, review current terms, and do not republish substantial source text."
+    },
+    {
       "key": "gsm8k",
       "repo_id": "openai/gsm8k",
       "task": [
@@ -91,6 +106,20 @@
       "license_review_required": true,
       "training_allowed": false,
       "notes": "Gated/release-specific terms may apply; human acceptance required."
+    },
+    {
+      "key": "moscar_multilingual_candidate",
+      "repo_id": "oscar-corpus/mOSCAR",
+      "task": [
+        "multilingual_foundation_pretraining"
+      ],
+      "languages": [
+        "163+ language subsets; verify exact language coverage"
+      ],
+      "license": "CC-BY-4.0 dataset packaging; source-text rights require review",
+      "license_review_required": true,
+      "training_allowed": false,
+      "notes": "Very large corpus (hundreds of GB). Do not use until source-text rights and target-language subset are reviewed; not suitable as first free-GPU run."
     }
   ]
 }
