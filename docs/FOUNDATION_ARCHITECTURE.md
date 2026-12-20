@@ -26,7 +26,7 @@
 
 - `/health`: liveness.
 - `/api/v1/auth/register`, `/login`, `/me`: account lifecycle and authenticated identity.
-- `/api/v1/conversations`: create/list conversations; retrieve owned history; append messages; delete owned conversation.
+- `/api/v1/conversations`: create/list conversations; retrieve owned history; append messages; delete owned conversation. List and message-history endpoints support bounded offset/limit pagination (maximum page size 100). Each conversation is capped at 500 stored messages.
 - `/api/v1/chat`: chat request and native model response.
 - `/api/v1/files/extract-text`: bounded text extraction from supported file types.
 - `/api/v1/knowledge/documents`: authenticated private document ingestion/list/delete and chunk retrieval.
@@ -51,7 +51,7 @@
 - Chat messages have per-message and total-context character limits, and the number of turns is bounded.
 - Document extraction caps upload size, extracted characters, PDF pages, workbook sheets/rows, and Office archive expansion.
 - Uploaded filenames are sanitized.
-- Knowledge retrieval has candidate, snippet-count, and snippet-length limits.
+- Knowledge retrieval has candidate, snippet-count, and snippet-length limits. The standalone knowledge search is bounded to 2,000 candidate chunks, and document listing is capped at 100 records per response.
 - Project ZIP generation limits file count and total uncompressed content and validates generated paths.
 - CI runs backend tests, smoke tests, frontend build, Python compilation, and notebook JSON validation.
 
