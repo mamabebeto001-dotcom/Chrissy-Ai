@@ -25,6 +25,23 @@ class TokenBlocks(Dataset):
         if not self.blocks: raise ValueError("Dataset too small to make a token block.")
     def __len__(self): return len(self.blocks)
     def __getitem__(self,i): return self.blocks[i][:-1],self.blocks[i][1:]
+def validate_training_config(context,width,layers,heads,learning_rate):
+    limits={"context":4096,"width":1024,"layers":24,"heads":16}
+    values={"context":context,"width":width,"layers":layers,"heads":heads}
+    for key,maximum in limits.items():
+        value=values[key]
+        minimum=32 if key=="context" else 1
+        if isinstance(value,bool) or not isinstance(value,int) or value<minimum or value>maximum:
+            raise ValueError(f"{key} must be an integer between {minimum} and {maximum}")
+    if width % heads:
+        raise ValueError("width must be divisible by heads")
+    if not math.isfinite(learning_rate) or learning_rate<=0:
+        raise ValueError("learning_rate must be finite and positive")
+    estimated=12*layers*width*width+2*width*VOCAB+context*width
+    if estimated>100_000_000:
+        raise ValueError("model exceeds the 100M parameter runtime safety budget")
+    return estimated
+
 class ChrissyGPT(nn.Module):
     def __init__(self,width=256,layers=4,heads=4,context=256):
         super().__init__(); self.context=context
@@ -55,7 +72,9 @@ def main():
     p.add_argument("--epochs",type=int,default=3); p.add_argument("--learning-rate",type=float,default=3e-4); p.add_argument("--batch-size",type=int,default=8)
     p.add_argument("--context",type=int,default=256); p.add_argument("--width",type=int,default=256); p.add_argument("--layers",type=int,default=4); p.add_argument("--heads",type=int,default=4)
     p.add_argument("--seed",type=int,default=42); p.add_argument("--resume",action="store_true"); a=p.parse_args()
-    if a.epochs<1 or a.batch_size<1 or a.context<32 or a.width%a.heads: p.error("Invalid training/model dimensions")
+    if a.epochs<1 or a.batch_size<1: p.error("epochs and batch-size must be positive")
+    try: validate_training_config(a.context,a.width,a.layers,a.heads,a.learning_rate)
+    except ValueError as exc: p.error(str(exc))
     train_rows,val_rows=read_records(a.data); random.seed(a.seed); torch.manual_seed(a.seed)
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu"); tok=ChrissyByteTokenizer()
     train=DataLoader(TokenBlocks(train_rows,tok,a.context),batch_size=a.batch_size,shuffle=True)
