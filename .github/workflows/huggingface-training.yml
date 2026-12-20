@@ -1,49 +1,40 @@
-name: Chrissy AI Hugging Face GPU Training
-
+name: Chrissy AI — Train proprietary model from scratch
 on:
   workflow_dispatch:
     inputs:
       dataset_repo:
-        description: Hugging Face dataset repo containing reviewed train/validation JSONL files
+        description: Hugging Face dataset repository containing reviewed UTF-8 train/validation text files
         required: true
         type: string
       train_file:
-        description: Train JSONL filename in the dataset repo
+        description: Training corpus filename
         required: true
-        default: train.jsonl
+        default: train.txt
         type: string
       validation_file:
-        description: Held-out validation JSONL filename in the dataset repo
+        description: Held-out validation corpus filename
         required: true
-        default: validation.jsonl
+        default: validation.txt
         type: string
       model_repo:
-        description: Hugging Face model repo where the adapter will be uploaded
+        description: Destination Hugging Face model repository
         required: true
-        type: string
-      base_model:
-        description: Base model
-        required: true
-        default: Qwen/Qwen2.5-0.5B-Instruct
         type: string
       epochs:
-        description: Training epochs
+        description: Epochs
         required: true
-        default: "2"
+        default: "1"
         type: string
       private_model:
-        description: Create the output model repository as private
+        description: Keep destination model repository private
         required: true
         default: true
         type: boolean
-
 permissions:
   contents: read
-
 concurrency:
   group: chrissy-hf-training
   cancel-in-progress: false
-
 jobs:
   launch:
     runs-on: ubuntu-latest
@@ -53,13 +44,14 @@ jobs:
         env:
           DATASET_REPO: ${{ inputs.dataset_repo }}
           MODEL_REPO: ${{ inputs.model_repo }}
+          EPOCHS: ${{ inputs.epochs }}
         run: |
           set -euo pipefail
           [[ "$DATASET_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid dataset repo"; exit 1; }
           [[ "$MODEL_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid model repo"; exit 1; }
+          [[ "$EPOCHS" =~ ^[1-9][0-9]*$ ]] || { echo "Epochs must be a positive integer"; exit 1; }
       - name: Install Hugging Face CLI
-        run: |
-          python -m pip install --upgrade huggingface_hub
+        run: python -m pip install --upgrade huggingface_hub
       - name: Authenticate without printing token
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
@@ -67,26 +59,20 @@ jobs:
           set -euo pipefail
           test -n "$HF_TOKEN" || { echo "HF_TOKEN GitHub Actions secret is missing"; exit 1; }
           hf auth login --token "$HF_TOKEN"
-      - name: Submit A10G training Job
+      - name: Submit A10G GPU job
         env:
           DATASET_REPO: ${{ inputs.dataset_repo }}
           TRAIN_FILE: ${{ inputs.train_file }}
           VALIDATION_FILE: ${{ inputs.validation_file }}
           MODEL_REPO: ${{ inputs.model_repo }}
-          BASE_MODEL: ${{ inputs.base_model }}
           EPOCHS: ${{ inputs.epochs }}
           PRIVATE_MODEL: ${{ inputs.private_model }}
-          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
           set -euo pipefail
           PRIVATE_FLAG=""
           if [[ "$PRIVATE_MODEL" == "true" ]]; then PRIVATE_FLAG="--private"; fi
           hf jobs uv run --flavor a10g-small --timeout 4h --secrets HF_TOKEN \
             https://raw.githubusercontent.com/mamabebeto001-dotcom/Chrissy-Ai/main/scripts/hf_job_train.py \
-            --dataset-repo "$DATASET_REPO" \
-            --train-file "$TRAIN_FILE" \
-            --validation-file "$VALIDATION_FILE" \
-            --model-repo "$MODEL_REPO" \
-            --base-model "$BASE_MODEL" \
-            --epochs "$EPOCHS" \
-            $PRIVATE_FLAG
+            --dataset-repo "$DATASET_REPO" --train-file "$TRAIN_FILE" \
+            --validation-file "$VALIDATION_FILE" --model-repo "$MODEL_REPO" \
+            --epochs "$EPOCHS" $PRIVATE_FLAG
