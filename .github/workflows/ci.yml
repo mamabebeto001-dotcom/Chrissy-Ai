@@ -19,6 +19,14 @@ jobs:
       - run: python -m compileall -q ../scripts ../ai-engine
       - run: python -m json.tool ../notebooks/chrissy_free_gpu_pretraining.ipynb > /dev/null
       - run: PYTHONPATH=. pytest -q
+      - name: Verify database migrations
+        env:
+          DATABASE_URL: sqlite:///./.ci_migrations.db
+          PYTHONPATH: .
+        run: |
+          alembic heads
+          alembic upgrade head
+          alembic downgrade base
       - run: PYTHONPATH=. python scripts/smoke_test.py
   frontend:
     runs-on: ubuntu-latest
