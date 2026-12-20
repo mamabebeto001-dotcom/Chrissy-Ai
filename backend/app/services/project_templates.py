@@ -10,8 +10,20 @@ class ProjectFile(TypedDict):
 
 
 def _safe_path(path: str) -> str:
+    """Validate archive paths across POSIX and Windows extraction environments."""
+    if not isinstance(path, str) or not path or len(path) > 240:
+        raise ValueError("Unsafe project file path")
+    if "\x00" in path or "\\" in path or ":" in path:
+        raise ValueError("Unsafe project file path")
+
+    parts = path.split("/")
+    if any(part in {"", ".", ".."} or len(part) > 100 for part in parts):
+        raise ValueError("Unsafe project file path")
+    if any(any(ord(char) < 32 or ord(char) == 127 for char in part) for part in parts):
+        raise ValueError("Unsafe project file path")
+
     candidate = PurePosixPath(path)
-    if candidate.is_absolute() or ".." in candidate.parts or not candidate.parts:
+    if candidate.is_absolute() or candidate.as_posix() != path:
         raise ValueError("Unsafe project file path")
     return candidate.as_posix()
 
