@@ -37,3 +37,10 @@
 - Enforce user ownership on every persisted resource.
 - Run tests, dependency scanning and secret scanning on every pull request.
 - Do not label demo mode or lexical retrieval as production-grade model reasoning.
+
+
+## Dataset workspace added
+- Curated dataset catalog with task/language/license metadata and explicit training/evaluation guidance.
+- Normalized JSONL schema and five original Kinyarwanda seed records.
+- CLI to list candidates, download one selected Hugging Face dataset, and validate JSONL records.
+- Raw and processed third-party datasets plus model weights are excluded from Git.
