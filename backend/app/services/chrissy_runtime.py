@@ -13,6 +13,7 @@ if not MODEL_DIR.is_absolute():
 
 MAX_CONFIG_BYTES = 64 * 1024
 MAX_TOKENIZER_BYTES = 16 * 1024
+MAX_CHECKPOINT_BYTES = 512 * 1024 * 1024
 MAX_MODEL_PARAMETERS = 100_000_000
 
 
@@ -114,6 +115,11 @@ def load_model():
         raise NativeModelUnavailable("Chrissy's proprietary model has not been trained yet.")
     if not tokenizer_path.is_file():
         raise NativeModelUnavailable("Chrissy tokenizer metadata is missing.")
+    try:
+        if weights_path.stat().st_size > MAX_CHECKPOINT_BYTES:
+            raise NativeModelUnavailable("Chrissy checkpoint weights exceed the 512 MiB safety limit.")
+    except OSError as exc:
+        raise NativeModelUnavailable("Chrissy checkpoint weights are unreadable.") from exc
 
     try:
         if config_path.stat().st_size > MAX_CONFIG_BYTES:
@@ -128,6 +134,8 @@ def load_model():
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
         raise NativeModelUnavailable("Checkpoint metadata is missing, unreadable or invalid JSON.") from exc
 
+    if not isinstance(tokenizer_meta, dict):
+        raise NativeModelUnavailable("Checkpoint tokenizer metadata must be a JSON object.")
     if tokenizer_meta.get("type") != "chrissy_utf8_byte_v1" or tokenizer_meta.get("vocab_size") != 258:
         raise NativeModelUnavailable("Checkpoint tokenizer is not the native Chrissy byte tokenizer.")
 
