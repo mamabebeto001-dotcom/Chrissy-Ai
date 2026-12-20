@@ -19,7 +19,7 @@ def test_reject_binary_or_unsupported_file():
 
 def test_reject_invalid_utf8():
     with pytest.raises(ValueError):
-        extract_plain_text("notes.txt", b"\\xff\\xfe")
+        extract_plain_text("notes.txt", bytes([0xff, 0xfe]))
 
 
 def test_extract_docx_paragraphs_and_tables():
