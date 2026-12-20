@@ -23,6 +23,7 @@ client = TestClient(app)
 
 
 def setup_function():
+    app.dependency_overrides[get_db] = override_db
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
