@@ -44,3 +44,11 @@
 - Normalized JSONL schema and five original Kinyarwanda seed records.
 - CLI to list candidates, download one selected Hugging Face dataset, and validate JSONL records.
 - Raw and processed third-party datasets plus model weights are excluded from Git.
+
+## Local model operations milestone
+
+- Added curated Ollama profiles for general chat, coding and embeddings.
+- Added a safe CLI to list profiles, pull an approved profile and inspect installed models.
+- Kept model weights outside Git and documented private loopback configuration.
+- Added tests for profile validation and unsafe model identifiers.
+- Remaining: execute the full CI suite, benchmark model quality and memory use on target hardware, and add model-version pinning/health monitoring.
