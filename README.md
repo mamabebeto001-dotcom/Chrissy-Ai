@@ -52,8 +52,11 @@ Set `VITE_API_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local` if the 
 
 Send `Authorization: Bearer <access_token>` to protected endpoints. Conversation access is scoped to the authenticated account.
 
-## AI provider
-Configure `AI_BASE_URL`, `AI_API_KEY`, and `AI_MODEL` in the backend environment. The backend uses an OpenAI-compatible `/chat/completions` endpoint. Without credentials, the API returns a clearly-labelled local demo response; it does not pretend a real model was called.
+## Private local AI
+The default is `PRIVATE_AI_MODE=true`; configure a local Ollama-compatible server using `AI_BASE_URL=http://127.0.0.1:11434/v1` and `AI_MODEL=llama3.2`. Start Ollama and run `ollama pull llama3.2`. Remote providers require explicitly setting `PRIVATE_AI_MODE=false`.
+
+## Datasets
+The `datasets/` directory contains a curated catalog, normalized JSONL schema, original Kinyarwanda seed examples, and a license-aware download/validation utility. Run `python scripts/dataset_manager.py list` to browse, or `python scripts/dataset_manager.py download gsm8k` to fetch one selected corpus. Third-party corpora are not bundled in Git. Review each current dataset card, license, attribution and split before use. See `datasets/README.md`.
 
 ## Database migrations
 Run `alembic upgrade head` from the `backend` directory to create or update tables. Use `alembic downgrade -1` to reverse the latest migration in development. Back up production data before any migration rollback.
@@ -67,4 +70,4 @@ Run `alembic upgrade head` from the `backend` directory to create or update tabl
 - Use database backups and restrict database credentials.
 
 ## Current scope
-Authentication and server-side conversation storage APIs are implemented as backend foundations. The current frontend still has browser-local chat persistence and is not yet wired to account login or the conversation endpoints. Vector RAG, streaming, full coding-agent execution, and production deployment hardening remain future milestones.
+Authentication and conversation storage APIs are implemented. The frontend currently offers account flows, conversation history, document extraction and project ZIP generation. Persistent vector RAG, streaming, full coding-agent execution, and production deployment hardening remain future milestones.
