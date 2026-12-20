@@ -103,3 +103,7 @@ instruction training, safety work and independent evaluation.
 ## Training runbook
 
 For the complete free-GPU foundation pretraining, instruction-tuning, held-out evaluation, dataset governance and checkpoint workflow, see [`docs/TRAINING_RUNBOOK.md`](docs/TRAINING_RUNBOOK.md). The repository includes the training code and Kaggle notebook; a real GPU run and reviewed training corpus are still required before Chrissy can answer from learned model weights.
+
+## Foundation architecture
+
+See [FOUNDATION_ARCHITECTURE.md](docs/FOUNDATION_ARCHITECTURE.md) for the current system logic, component responsibilities, security boundaries, training pipeline, and remaining production gates.
