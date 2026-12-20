@@ -16,6 +16,8 @@ jobs:
         with:
           python-version: "3.12"
       - run: pip install -r requirements.txt
+      - run: python -m compileall -q ../scripts ../ai-engine
+      - run: python -m json.tool ../notebooks/chrissy_free_gpu_pretraining.ipynb > /dev/null
       - run: PYTHONPATH=. pytest -q
       - run: PYTHONPATH=. python scripts/smoke_test.py
   frontend:
