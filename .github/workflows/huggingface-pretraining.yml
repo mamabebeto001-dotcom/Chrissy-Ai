@@ -1,0 +1,69 @@
+name: Chrissy AI — Foundation pretraining from scratch
+on:
+  workflow_dispatch:
+    inputs:
+      dataset_repo:
+        description: Hugging Face dataset repository with licensed raw UTF-8 text files
+        required: true
+        type: string
+      train_file:
+        description: Raw training text filename
+        required: true
+        default: train.txt
+        type: string
+      validation_file:
+        description: Held-out validation text filename
+        required: true
+        default: validation.txt
+        type: string
+      model_repo:
+        description: Destination model repository for the full Chrissy checkpoint
+        required: true
+        type: string
+      private_model:
+        description: Keep the checkpoint repository private
+        required: true
+        default: true
+        type: boolean
+permissions:
+  contents: read
+concurrency:
+  group: chrissy-foundation-training
+  cancel-in-progress: false
+jobs:
+  launch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Validate repository names
+        env:
+          DATASET_REPO: ${{ inputs.dataset_repo }}
+          MODEL_REPO: ${{ inputs.model_repo }}
+        run: |
+          set -euo pipefail
+          [[ "$DATASET_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+          [[ "$MODEL_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]]
+      - name: Install Hugging Face CLI
+        run: python -m pip install --upgrade huggingface_hub
+      - name: Authenticate
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -n "$HF_TOKEN" || { echo "HF_TOKEN secret is missing"; exit 1; }
+          hf auth login --token "$HF_TOKEN"
+      - name: Submit A10G foundation training job
+        env:
+          DATASET_REPO: ${{ inputs.dataset_repo }}
+          TRAIN_FILE: ${{ inputs.train_file }}
+          VALIDATION_FILE: ${{ inputs.validation_file }}
+          MODEL_REPO: ${{ inputs.model_repo }}
+          PRIVATE_MODEL: ${{ inputs.private_model }}
+        run: |
+          set -euo pipefail
+          PRIVATE_FLAG=""
+          if [[ "$PRIVATE_MODEL" == "true" ]]; then PRIVATE_FLAG="--private"; fi
+          hf jobs uv run --flavor a10g-small --timeout 4h --secrets HF_TOKEN \
+            https://raw.githubusercontent.com/mamabebeto001-dotcom/Chrissy-Ai/main/scripts/hf_job_pretrain.py \
+            --dataset-repo "$DATASET_REPO" --train-file "$TRAIN_FILE" \
+            --validation-file "$VALIDATION_FILE" --model-repo "$MODEL_REPO" $PRIVATE_FLAG
