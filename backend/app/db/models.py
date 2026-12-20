@@ -56,4 +56,5 @@ class KnowledgeChunk(Base):
     document_id: Mapped[str] = mapped_column(ForeignKey("knowledge_documents.id", ondelete="CASCADE"), nullable=False)
     position: Mapped[int] = mapped_column(nullable=False)
     content: Mapped[str] = mapped_column(Text, nullable=False)
+    embedding: Mapped[str | None] = mapped_column(Text, nullable=True)
     document: Mapped[KnowledgeDocument] = relationship(back_populates="chunks")
