@@ -102,7 +102,8 @@ def main():
         for x,y in valid:
             x,y=x.to(device),y.to(device)
             loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB_SIZE),y.reshape(-1),ignore_index=256)
-            total+=loss.item()*y.numel(); count+=y.numel()
+            valid_tokens=int((y != 256).sum().item())
+            total+=loss.item()*valid_tokens; count+=valid_tokens
         model.train()
         return total/max(count,1)
     history=[]
@@ -111,9 +112,10 @@ def main():
         for x,y in train:
             x,y=x.to(device),y.to(device)
             optimizer.zero_grad(set_to_none=True)
-            loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB_SIZE),y.reshape(-1))
+            loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB_SIZE),y.reshape(-1),ignore_index=256)
             loss.backward(); nn.utils.clip_grad_norm_(model.parameters(),1.0); optimizer.step()
-            total+=loss.item()*y.numel(); count+=y.numel()
+            valid_tokens=int((y != 256).sum().item())
+            total+=loss.item()*valid_tokens; count+=valid_tokens
         val=evaluate()
         row={"epoch":epoch+1,"train_loss":total/max(count,1),"validation_loss":val,
              "validation_perplexity":math.exp(min(val,20))}
