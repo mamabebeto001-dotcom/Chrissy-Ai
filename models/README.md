@@ -47,3 +47,19 @@ These are starter choices, not promises of language quality or hardware fit. Ben
 - Keep model weights, caches and user data out of Git.
 - Pin and review model versions before production rollout.
 - Keep chat, coding, embedding and reranking roles independently configurable.
+
+
+## Fine-tune a project adapter
+
+Chrissy supports optional supervised LoRA fine-tuning; it does not train a foundation model from scratch. Use a reviewed, sufficiently large dataset with separate `train` and `validation` records in the normalized JSONL format. The trainer deliberately ignores `demo` and `test` records and refuses to start if either required split is absent.
+
+Install training dependencies in a dedicated environment:
+
+```bash
+pip install -r backend/requirements-training.txt
+python scripts/train_lora.py --data datasets/processed/kinyarwanda/train.jsonl --base-model Qwen/Qwen2.5-0.5B-Instruct
+```
+
+Repeat `--data` for additional JSONL files. The default output is `models/adapters/chrissy-kinyarwanda`. Training downloads the selected base model from Hugging Face and can consume several GB of disk and memory. A CUDA GPU is strongly recommended; CPU training can be extremely slow. Keep the adapter and checkpoints out of Git.
+
+**Current data readiness:** the committed Kinyarwanda starter file contains five `demo` examples only. It is useful for a smoke test but is not a valid training corpus. Curate and review real train/validation examples before launching a run; do not relabel the demo examples as training data merely to bypass the guard.
