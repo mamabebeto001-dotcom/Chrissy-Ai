@@ -65,3 +65,20 @@ def test_reject_large_document():
 def test_reject_unsupported_document():
     with pytest.raises(ValueError, match="Unsupported"):
         extract_document_text("image.png", b"not an image")
+
+
+def test_reject_office_zip_bomb():
+    from zipfile import ZIP_DEFLATED, ZipFile
+
+    stream = BytesIO()
+    with ZipFile(stream, "w", compression=ZIP_DEFLATED) as archive:
+        archive.writestr("word/document.xml", "A" * (1024 * 1024))
+    with pytest.raises(ValueError, match="compression ratio"):
+        extract_document_text("unsafe.docx", stream.getvalue())
+
+
+def test_reject_plain_text_over_extracted_character_limit():
+    from app.services.file_text import MAX_EXTRACTED_CHARS
+
+    with pytest.raises(ValueError, match="2 million character"):
+        extract_plain_text("large.txt", b"a" * (MAX_EXTRACTED_CHARS + 1))
