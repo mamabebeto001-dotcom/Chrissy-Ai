@@ -40,7 +40,7 @@ export default function App() {
   const [conversationId, setConversationId] = useState("");
   const [history, setHistory] = useState<Conversation[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);\n  const [generating, setGenerating] = useState(false);
+  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);\n  const [knowledgeCount, setKnowledgeCount] = useState(0);\n  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     request<ModelStatus>("/models/status").then(setModelStatus).catch(() => setModelStatus(null));
@@ -163,7 +163,7 @@ export default function App() {
       <button className="new-chat" onClick={newChat}><Plus size={17} /> New chat</button>\n      <button className="new-chat" onClick={() => void generateProject()} disabled={generating}><FileUp size={17} /> {generating ? "Building ZIP…" : "Generate full-stack ZIP"}</button>
       <p className="side-label">YOUR WORKSPACE</p>
       <div className="history-list">{history.map(item => <button key={item.id} className={conversationId === item.id ? "history-item active" : "history-item"} onClick={() => void openConversation(item.id)}>{item.title}</button>)}</div>
-      <p className="side-note">{token ? "Your chats are synced to your account." : "Sign in to sync conversations across devices."}</p>
+      <p className="side-note">{token ? `Your chats are synced. Private knowledge files: ${knowledgeCount}.` : "Sign in to sync conversations and build your private knowledge base."}</p>
       <div className="sidebar-bottom"><div className="avatar">C</div><div className="account-info"><strong>{user?.email || "Chrissy AI"}</strong><small>{user ? "Personal account" : "Guest workspace"}</small></div>
         {user ? <button className="icon-button" onClick={signOut} title="Sign out" aria-label="Sign out"><LogOut size={17}/></button> : <button className="icon-button" onClick={() => {setAuthMode("login");setAuthOpen(true);}} title="Sign in" aria-label="Sign in"><LogIn size={17}/></button>}
       </div>
