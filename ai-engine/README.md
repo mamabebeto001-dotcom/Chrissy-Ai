@@ -1,14 +1,18 @@
 # AI Engine
 
-Target home for modular intelligence services. The currently active implementation is under `backend/app/services/`; migrate modules here only with tests and import compatibility.
+The default intelligence path is the proprietary **ChrissyGPT** model trained from
+random initialization in `scripts/train_from_scratch.py`. No third-party
+pretrained model or tokenizer is loaded for chat. If the Chrissy checkpoint is
+missing, the API reports an untrained/setup state instead of silently switching
+to another model.
 
-Planned modules:
-- `providers/`: Ollama/local OpenAI-compatible adapters and model capability discovery.
-- `orchestration/`: request planning, tool routing, retries and context budgeting.
-- `rag/`: ingestion, chunking, embeddings, hybrid search, reranking and citations.
-- `memory/`: explicit user-controlled memory and retention.
-- `agents/`: project-building, code-review and research agents with scoped tools.
-- `multimodal/`: document, image, audio and video pipelines.
-- `evaluation/`: language, reasoning, code and retrieval evaluation harnesses.
+- `backend/app/services/chrissy_runtime.py`: native checkpoint loader/inference.
+- `backend/app/services/ai.py`: language-aware orchestration using Chrissy only.
+- `backend/app/services/knowledge.py`: lexical private-document retrieval.
+- `backend/app/services/embeddings.py`: explicitly disabled until a proprietary
+  Chrissy embedding encoder exists.
+- `scripts/train_from_scratch.py`: random-init model, tokenizer, training and evaluation.
+- `evaluation/`: future quality/safety benchmark harness.
 
-Private mode is a runtime property, not a prompt instruction: remote network model endpoints must be rejected by the provider layer unless the owner explicitly opts out.
+External model/provider integrations may be added later as optional, explicit
+connectors; they must never become the default brain or hidden fallback.
