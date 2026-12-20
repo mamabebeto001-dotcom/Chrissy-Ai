@@ -157,7 +157,8 @@ export default function App() {
       if (token && activeId) await request("/conversations/" + activeId + "/messages", { method: "POST", body: JSON.stringify({ role: "user", content: value }) }, token);
       const response = await fetch(API + "/chat", {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ messages: next, language: "auto" }),
+        body: JSON.stringify({ messages: next, language: "auto", ...(token && activeId ? { conversation_id: activeId } : {}) }),
+        ...(token ? { headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` } } : {}),
       });
       if (!response.ok) {
         const detail = await response.json().catch(() => null) as { detail?: string } | null;
