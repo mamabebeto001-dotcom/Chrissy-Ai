@@ -190,6 +190,7 @@ export default function App() {
     </aside>
     <section className="main">
       <header><span className="status-dot" /> Chrissy AI <span className="model-tag">{modelStatus?.private_mode ? "Private AI" : "AI workspace"}</span><span className="model-health" title={modelStatus?.message || "Checking native ChrissyGPT status"}>{modelStatus?.trained ? `● ${modelStatus.model}` : "ChrissyGPT not trained"}</span><button className="header-account" onClick={() => {setAuthMode("login");setAuthOpen(true);}}>{user ? <><UserRound size={15}/> Account</> : "Sign in / Create account"}</button></header>
+      {!modelStatus?.trained && <div className="training-notice" role="status"><strong>Training in progress</strong><span>ChrissyGPT has not been trained and installed yet. Chat is currently in transparent demo mode; no third-party model is used.</span></div>}
       <div className="conversation">
         {!messages.length ? <div className="welcome"><div className="hero-icon"><Bot size={34} /></div><p className="eyebrow">YOUR INTELLIGENT WORKSPACE</p><h1>Muraho. I’m <span>Chrissy.</span></h1><p className="subhead">Think, create, learn, and build — all in one place.</p><div className="suggestions">
           <button onClick={() => setInput("Help me build a full-stack application.")}>Build a full-stack project</button><button onClick={() => setInput("Explain this topic in Kinyarwanda and English.")}>Learn in my language</button><button onClick={() => setInput("Help me plan and organize my work.")}>Plan a project</button>
