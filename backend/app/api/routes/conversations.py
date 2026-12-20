@@ -41,6 +41,7 @@ def add_message(conversation_id: str, payload: MessageCreate, db: Annotated[Sess
     conversation = _owned_conversation(db, conversation_id, user.id)
     message = StoredMessage(conversation_id=conversation.id, role=payload.role, content=payload.content)
     db.add(message)
+    db.flush()  # populate the message timestamp before updating its parent
     conversation.updated_at = message.created_at
     db.commit()
     db.refresh(message)
