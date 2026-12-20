@@ -39,7 +39,7 @@ def test_fullstack_project_zip_contains_expected_files():
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/zip"
     assert response.content.startswith(b"PK")
-    assert "Example-App.zip" in response.headers["content-disposition"]
+    assert "ExampleApp.zip" in response.headers["content-disposition"]
 
 
 def test_project_generation_rejects_invalid_template():
