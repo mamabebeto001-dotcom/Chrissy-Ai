@@ -1,0 +1,36 @@
+{
+  "schema_version": 1,
+  "runtime": "ollama",
+  "profiles": {
+    "chat-small": {
+      "model": "qwen2.5:3b",
+      "role": "general_chat",
+      "description": "Lightweight multilingual assistant profile for limited RAM."
+    },
+    "chat-balanced": {
+      "model": "qwen2.5:7b",
+      "role": "general_chat",
+      "description": "Balanced general reasoning and multilingual chat."
+    },
+    "coding-small": {
+      "model": "qwen2.5-coder:3b",
+      "role": "code_generation",
+      "description": "Compact coding assistant profile."
+    },
+    "coding-balanced": {
+      "model": "qwen2.5-coder:7b",
+      "role": "code_generation",
+      "description": "Coding and repository assistance."
+    },
+    "embeddings": {
+      "model": "nomic-embed-text",
+      "role": "embeddings",
+      "description": "Local text embeddings for document retrieval."
+    }
+  },
+  "notes": [
+    "Profiles are starting points, not hardware guarantees.",
+    "Check current model licenses, model cards, memory requirements and language coverage before use.",
+    "Model weights are stored by Ollama and must never be committed to Git."
+  ]
+}
