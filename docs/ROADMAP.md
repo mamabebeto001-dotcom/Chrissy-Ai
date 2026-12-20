@@ -6,7 +6,7 @@
 - Local model status endpoint checks Ollama availability without returning credentials; chat header displays local model readiness.
 - Health endpoints, typed chat payloads and baseline service tests.
 - Language instruction utilities for Kinyarwanda, English, French, Swahili, Spanish, Portuguese, Arabic and Chinese.
-- Text chunking and lexical retrieval baseline.
+- Text chunking and lexical retrieval baseline, now persisted in a per-user private knowledge base.
 - Deterministic static-web and full-stack React/Vite + FastAPI starter project generators.\n- Safe in-memory ZIP export endpoint for generated starter projects, with file/path/size limits.
 - Baseline code review API flags possible hard-coded secrets, dynamic eval, debugger statements and TODO/FIXME markers; it never executes submitted code.\n- Chat workspace button downloads a runnable full-stack starter ZIP.
 - In-memory extraction for UTF-8 source files plus PDF, DOCX and XLSX; 10 MiB upload limit and no permanent upload storage.
@@ -21,11 +21,11 @@
 - Authenticated conversation create/list/read/delete and message storage endpoints.
 - Conversation endpoints scope every read and write to the authenticated account.
 
-## Next milestones
+## Knowledge base milestone delivered\n- Authenticated document ingestion for supported PDF, DOCX, XLSX and text formats (10 MiB request limit).\n- Extracted text is chunked and stored with a content hash; original uploaded binaries are not retained.\n- Per-user document listing, duplicate detection, deletion and lexical search; ownership isolation covered by API tests.\n- Current search is lexical, not embeddings/vector RAG; local embedding and pgvector integration remain next steps.\n\n## Next milestones
 1. Verify Alembic migrations and CI; add frontend build and end-to-end auth/chat tests.
 2. Refresh-token rotation, rate limits, audit events, password reset and account lifecycle.
 3. Harden file uploads with malware scanning, MIME/signature verification, archive-bomb defenses, quotas and optional private object storage.
-4. Embeddings and persistent vector search with citations and per-user access controls.
+4. Add local embeddings, pgvector-backed semantic/hybrid retrieval, citations and automatic retrieval context in chat.
 5. Expand code intelligence with language-aware parsers, security scanners, refactoring suggestions and AI-assisted fixes; current checks are heuristic only.
 6. Streaming responses, cancellation, retry policy, usage metering and observability.
 7. Production deployment, backups, disaster recovery, load tests and security review.
