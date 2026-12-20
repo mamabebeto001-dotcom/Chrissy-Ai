@@ -40,6 +40,17 @@ def test_production_accepts_explicit_origins_and_strong_secret():
     ]
 
 
+def test_jwt_algorithm_rejects_unsafe_or_non_hmac_algorithms():
+    for algorithm in ("none", "RS256", "ES256", "HS1024", " hs256 "):
+        with pytest.raises(ValueError, match="JWT_ALGORITHM"):
+            Settings(_env_file=None, jwt_algorithm=algorithm)
+
+
+def test_jwt_algorithm_accepts_supported_hmac_algorithms():
+    for algorithm in ("HS256", "HS384", "HS512"):
+        assert Settings(_env_file=None, jwt_algorithm=algorithm).jwt_algorithm == algorithm
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     [
