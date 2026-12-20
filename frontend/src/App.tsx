@@ -40,7 +40,8 @@ export default function App() {
   const [conversationId, setConversationId] = useState("");
   const [history, setHistory] = useState<Conversation[]>([]);
   const [uploading, setUploading] = useState(false);
-  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);\n  const [knowledgeCount, setKnowledgeCount] = useState(0);\n  const [generating, setGenerating] = useState(false);
+  const [modelStatus, setModelStatus] = useState<ModelStatus | null>(null);
+  const [knowledgeCount, setKnowledgeCount] = useState(0);\n  const [generating, setGenerating] = useState(false);
 
   useEffect(() => {
     request<ModelStatus>("/models/status").then(setModelStatus).catch(() => setModelStatus(null));
@@ -120,6 +121,22 @@ export default function App() {
       if (!response.ok) throw new Error(data.detail || `Upload failed (${response.status})`);
       const extracted = (data.text || "").slice(0, 24000);
       if (!extracted.trim()) throw new Error("No readable text was found in this file.");
+      if (token) {
+        const form = new FormData();
+        form.append("file", file);
+        const saved = await fetch(API + "/knowledge/documents", {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+          body: form,
+        });
+        const savedData = await saved.json().catch(() => null) as { detail?: string | { message?: string } } | null;
+        if (!saved.ok && saved.status !== 409) {
+          const detail = typeof savedData?.detail === "string" ? savedData.detail : savedData?.detail?.message;
+          throw new Error(detail || "Could not save this file to your private knowledge base.");
+        }
+        const documents = await request<Array<{ id: string }>>("/knowledge/documents", {}, token);
+        setKnowledgeCount(documents.length);
+      }
       setInput(current => (current ? current + "\n\n" : "") + `Please analyze this file: ${file.name}\n\n` + extracted);
     } catch (cause) { setError(cause instanceof Error ? cause.message : "Could not read this file."); }
     finally { setUploading(false); }
@@ -160,7 +177,8 @@ export default function App() {
   return <main className="shell">
     <aside className="sidebar">
       <div className="brand"><span className="brand-mark"><Sparkles /></span>chrissy<span className="brand-ai">.ai</span></div>
-      <button className="new-chat" onClick={newChat}><Plus size={17} /> New chat</button>\n      <button className="new-chat" onClick={() => void generateProject()} disabled={generating}><FileUp size={17} /> {generating ? "Building ZIP…" : "Generate full-stack ZIP"}</button>
+      <button className="new-chat" onClick={newChat}><Plus size={17} /> New chat</button>
+      <button className="new-chat" onClick={() => void generateProject()} disabled={generating}><FileUp size={17} /> {generating ? "Building ZIP…" : "Generate full-stack ZIP"}</button>
       <p className="side-label">YOUR WORKSPACE</p>
       <div className="history-list">{history.map(item => <button key={item.id} className={conversationId === item.id ? "history-item active" : "history-item"} onClick={() => void openConversation(item.id)}>{item.title}</button>)}</div>
       <p className="side-note">{token ? `Your chats are synced. Private knowledge files: ${knowledgeCount}.` : "Sign in to sync conversations and build your private knowledge base."}</p>
