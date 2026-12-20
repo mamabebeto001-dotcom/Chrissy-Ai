@@ -24,7 +24,7 @@ class TextWindows(Dataset):
     def __getitem__(self, index):
         start = index * self.context
         block = self.ids[start:start + self.context + 1]
-        if len(block) < 2:
+        if len(block) < self.context + 1:
             block = self.ids[-(self.context + 1):]
         return block[:-1], block[1:]
 
