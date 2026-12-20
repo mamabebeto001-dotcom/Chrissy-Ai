@@ -1,87 +1,108 @@
 #!/usr/bin/env python3
-"""Train ChrissyGPT from random initialization on reviewed UTF-8 text corpora."""
+"""Train ChrissyGPT from random initialization; no pretrained model/tokenizer."""
 from __future__ import annotations
-import argparse, hashlib, json, math, random, sys
+import argparse,json,math,random
 from pathlib import Path
-ROOT=Path(__file__).resolve().parents[1]
-sys.path.insert(0,str(ROOT/"ai-engine"))
-SPECIAL={"bos":256,"eos":257,"pad":258,"vocab_size":259}
+from typing import Any
+import torch
+from torch import nn
+from torch.utils.data import Dataset,DataLoader
 
-def load_text(paths):
-    chunks=[]
-    for name in paths:
-        path=Path(name)
-        if not path.is_file(): raise ValueError(f"Corpus file not found: {path}")
-        value=path.read_text(encoding="utf-8").strip()
-        if value: chunks.append(value)
-    if not chunks: raise ValueError("Corpus is empty")
-    return "\n\n".join(chunks)
+ROOT=Path(__file__).resolve().parents[1]
+VOCAB=258
+PAD,EOS=256,257
+FIELDS={"id","source","task","language","input","target","split"}
+
+class ChrissyByteTokenizer:
+    vocab_size=VOCAB
+    def encode(self,text): return list(text.encode("utf-8"))+[EOS]
+    def decode(self,ids): return bytes(i for i in ids if 0<=i<256).decode("utf-8",errors="replace")
+    def save(self,path): path.write_text(json.dumps({"type":"chrissy_utf8_byte_v1","vocab_size":VOCAB,"pad_id":PAD,"eos_id":EOS},indent=2),encoding="utf-8")
+
+def load_rows(paths):
+    rows=[]; seen=set()
+    for path in paths:
+        with path.open(encoding="utf-8") as f:
+            for n,line in enumerate(f,1):
+                if not line.strip(): continue
+                row=json.loads(line)
+                if not isinstance(row,dict) or not FIELDS.issubset(row): raise ValueError(f"{path}:{n}: missing fields")
+                if row["split"] not in {"train","validation"}: continue
+                if any(not isinstance(row[k],str) or not row[k].strip() for k in ("id","input","target","language")): raise ValueError(f"{path}:{n}: invalid required value")
+                if row["id"] in seen: raise ValueError(f"Duplicate record id: {row['id']}")
+                seen.add(row["id"]); rows.append(row)
+    tr=[r for r in rows if r["split"]=="train"]; va=[r for r in rows if r["split"]=="validation"]
+    if not tr or not va: raise ValueError("Need separate train and validation rows; demo/test are excluded.")
+    return tr,va
+
+class TokenBlocks(Dataset):
+    def __init__(self,rows,tok,context):
+        ids=[]
+        for r in rows: ids.extend(tok.encode(f"User ({r['language']}): {r['input']}\nChrissy: {r['target']}\n"))
+        self.blocks=[torch.tensor(ids[i:i+context+1],dtype=torch.long) for i in range(0,len(ids)-1,context)]
+        self.blocks=[x for x in self.blocks if len(x)>1]
+        if not self.blocks: raise ValueError("Dataset too small to make a token block.")
+    def __len__(self): return len(self.blocks)
+    def __getitem__(self,i): return self.blocks[i][:-1],self.blocks[i][1:]
+
+class ChrissyGPT(nn.Module):
+    def __init__(self,width=256,layers=4,heads=4,context=256):
+        super().__init__(); self.context=context
+        self.token=nn.Embedding(VOCAB,width); self.position=nn.Embedding(context,width)
+        block=nn.TransformerEncoderLayer(width,heads,4*width,dropout=.1,batch_first=True,norm_first=True,activation="gelu")
+        self.transformer=nn.TransformerEncoder(block,layers,enable_nested_tensor=False)
+        self.norm=nn.LayerNorm(width); self.head=nn.Linear(width,VOCAB,bias=False); self.head.weight=self.token.weight
+        self.apply(self.init_weights)
+    @staticmethod
+    def init_weights(m):
+        if isinstance(m,(nn.Linear,nn.Embedding)): nn.init.normal_(m.weight,mean=0.,std=.02)
+        if isinstance(m,nn.Linear) and m.bias is not None: nn.init.zeros_(m.bias)
+    def forward(self,x):
+        b,t=x.shape
+        if t>self.context: raise ValueError("Input exceeds context")
+        p=torch.arange(t,device=x.device)
+        mask=torch.triu(torch.ones(t,t,device=x.device,dtype=torch.bool),diagonal=1)
+        return self.head(self.norm(self.transformer(self.token(x)+self.position(p)[None],mask=mask)))
+
+@torch.no_grad()
+def evaluate(model,loader,device):
+    model.eval(); total=count=0
+    for x,y in loader:
+        x,y=x.to(device),y.to(device); loss=nn.functional.cross_entropy(model(x).flatten(0,1),y.reshape(-1))
+        total+=loss.item()*y.numel(); count+=y.numel()
+    model.train(); return total/max(count,1)
 
 def main():
-    ap=argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--train",action="append",required=True,help="Reviewed UTF-8 .txt corpus; repeatable")
-    ap.add_argument("--validation",action="append",required=True,help="Held-out UTF-8 .txt corpus; repeatable")
-    ap.add_argument("--output",type=Path,default=ROOT/"models"/"chrissy-small")
-    ap.add_argument("--epochs",type=int,default=1)
-    ap.add_argument("--steps",type=int,default=0,help="Optional hard cap; 0 means full epochs")
-    ap.add_argument("--context",type=int,default=256)
-    ap.add_argument("--width",type=int,default=256)
-    ap.add_argument("--layers",type=int,default=4)
-    ap.add_argument("--heads",type=int,default=4)
-    ap.add_argument("--batch-size",type=int,default=8)
-    ap.add_argument("--learning-rate",type=float,default=3e-4)
-    ap.add_argument("--seed",type=int,default=42)
-    args=ap.parse_args()
-    if min(args.epochs,args.context,args.width,args.layers,args.heads,args.batch_size)<=0 or args.learning_rate<=0:
-        ap.error("Training dimensions, epochs and learning rate must be positive")
-    try:
-        import torch
-        from chrissy_model import ChrissyGPT, encode
-    except ImportError as exc:
-        raise SystemExit("Install model dependencies: pip install -r backend/requirements-model.txt") from exc
-    random.seed(args.seed); torch.manual_seed(args.seed)
-    if torch.cuda.is_available(): torch.cuda.manual_seed_all(args.seed)
-    train_text=load_text(args.train); val_text=load_text(args.validation)
-    train_ids=torch.tensor([256,*encode(train_text),257],dtype=torch.long)
-    val_ids=torch.tensor([256,*encode(val_text),257],dtype=torch.long)
-    if len(train_ids)<args.context+2 or len(val_ids)<args.context+2:
-        ap.error(f"Each split must contain at least {args.context+1} UTF-8 bytes.")
-    device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
-    model=ChrissyGPT(width=args.width,layers=args.layers,heads=args.heads,context=args.context).to(device)
-    optimizer=torch.optim.AdamW(model.parameters(),lr=args.learning_rate)
-    def batch(source):
-        starts=torch.randint(0,len(source)-args.context-1,(args.batch_size,))
-        x=torch.stack([source[i:i+args.context] for i in starts]).to(device)
-        y=torch.stack([source[i+1:i+args.context+1] for i in starts]).to(device)
-        return x,y
-    @torch.no_grad()
-    def evaluate():
-        model.eval(); losses=[]
-        for _ in range(20):
-            x,y=batch(val_ids); losses.append(torch.nn.functional.cross_entropy(model(x).reshape(-1,259),y.reshape(-1)).item())
-        model.train(); return sum(losses)/len(losses)
-    tokens_per_epoch=max(1,(len(train_ids)-args.context-1)//args.batch_size)
-    total_steps=args.steps or tokens_per_epoch*args.epochs
-    step=0; model.train()
-    for epoch in range(args.epochs):
-        for _ in range(tokens_per_epoch):
-            x,y=batch(train_ids)
-            logits=model(x)
-            loss=torch.nn.functional.cross_entropy(logits.reshape(-1,259),y.reshape(-1))
-            optimizer.zero_grad(set_to_none=True); loss.backward()
-            torch.nn.utils.clip_grad_norm_(model.parameters(),1.0); optimizer.step()
-            step+=1
-            if step%50==0 or step==1:
-                print(json.dumps({"step":step,"train_loss":round(loss.item(),4),"validation_loss":round(evaluate(),4),"device":str(device)}),flush=True)
-            if args.steps and step>=args.steps: break
-        if args.steps and step>=args.steps: break
-    final_val=evaluate()
-    args.output.mkdir(parents=True,exist_ok=True)
-    config={"architecture":"ChrissyGPT","vocab_size":259,"tokenizer":"chrissy-byte-v1","width":args.width,"layers":args.layers,"heads":args.heads,"context":args.context,"dropout":0.1,"special_tokens":SPECIAL}
-    torch.save({"model_state_dict":model.cpu().state_dict(),"config":config},args.output/"model.pt")
-    (args.output/"config.json").write_text(json.dumps(config,indent=2),encoding="utf-8")
-    (args.output/"tokenizer.json").write_text(json.dumps({"type":"utf8-byte","version":1,**SPECIAL},indent=2),encoding="utf-8")
-    manifest={"model":"ChrissyGPT","initialization":"random; no pretrained checkpoint loaded","train_files":args.train,"validation_files":args.validation,"train_sha256":hashlib.sha256(train_text.encode()).hexdigest(),"validation_sha256":hashlib.sha256(val_text.encode()).hexdigest(),"train_bytes":len(train_ids),"validation_bytes":len(val_ids),"steps":step,"epochs_requested":args.epochs,"final_validation_loss":final_val,"device":str(device),"seed":args.seed,"warning":"A successful run is not evidence of useful language ability. Evaluate on a separately curated benchmark before deployment."}
-    (args.output/"training_manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
-    print(json.dumps({"saved_to":str(args.output),"validation_loss":final_val,"steps":step}))
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--data",action="append",type=Path,required=True); p.add_argument("--output",type=Path,default=ROOT/"models/chrissy-small")
+    p.add_argument("--epochs",type=int,default=3); p.add_argument("--learning-rate",type=float,default=3e-4); p.add_argument("--batch-size",type=int,default=8)
+    p.add_argument("--context",type=int,default=256); p.add_argument("--width",type=int,default=256); p.add_argument("--layers",type=int,default=4); p.add_argument("--heads",type=int,default=4)
+    p.add_argument("--seed",type=int,default=42); p.add_argument("--resume",action="store_true"); a=p.parse_args()
+    if a.epochs<1 or a.batch_size<1 or a.context<32 or a.width%a.heads: p.error("Invalid training/model dimensions")
+    train_rows,val_rows=load_rows(a.data); random.seed(a.seed); torch.manual_seed(a.seed)
+    device=torch.device("cuda" if torch.cuda.is_available() else "cpu"); tok=ChrissyByteTokenizer()
+    train=DataLoader(TokenBlocks(train_rows,tok,a.context),batch_size=a.batch_size,shuffle=True)
+    val=DataLoader(TokenBlocks(val_rows,tok,a.context),batch_size=a.batch_size)
+    cfg={"architecture":"ChrissyGPT","initialization":"random_normal","pretrained_source":None,"tokenizer":"chrissy_utf8_byte_v1","vocab_size":VOCAB,"width":a.width,"layers":a.layers,"heads":a.heads,"context":a.context}
+    model=ChrissyGPT(a.width,a.layers,a.heads,a.context).to(device); a.output.mkdir(parents=True,exist_ok=True)
+    opt=torch.optim.AdamW(model.parameters(),lr=a.learning_rate,weight_decay=.1); start=0; checkpoint=a.output/"checkpoint.pt"
+    if a.resume and checkpoint.exists():
+        state=torch.load(checkpoint,map_location=device,weights_only=True)
+        if state["config"]!=cfg: raise ValueError("Resume configuration mismatch")
+        model.load_state_dict(state["model"]); opt.load_state_dict(state["optimizer"]); start=state["epoch"]
+    best=float("inf"); history=[]
+    for epoch in range(start,a.epochs):
+        model.train(); total=count=0
+        for x,y in train:
+            x,y=x.to(device),y.to(device); opt.zero_grad(set_to_none=True)
+            loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB),y.reshape(-1)); loss.backward()
+            nn.utils.clip_grad_norm_(model.parameters(),1.); opt.step(); total+=loss.item()*y.numel(); count+=y.numel()
+        vl=evaluate(model,val,device); item={"epoch":epoch+1,"train_loss":total/max(count,1),"validation_loss":vl,"validation_perplexity":math.exp(min(vl,20))}
+        history.append(item); print(json.dumps(item),flush=True)
+        torch.save({"epoch":epoch+1,"config":cfg,"model":model.state_dict(),"optimizer":opt.state_dict()},checkpoint)
+        if vl<best: best=vl; torch.save(model.state_dict(),a.output/"model.pt")
+    (a.output/"config.json").write_text(json.dumps(cfg,indent=2),encoding="utf-8"); tok.save(a.output/"tokenizer.json")
+    manifest={"model":"ChrissyGPT","from_scratch":True,"pretrained_model":None,"train_records":len(train_rows),"validation_records":len(val_rows),"epochs_requested":a.epochs,"seed":a.seed,"device":str(device),"history":history,"best_validation_loss":best,"warning":"A pipeline run is not proof of production-quality language capability."}
+    (a.output/"training_manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    print(f"ChrissyGPT checkpoint saved in {a.output}",flush=True)
 if __name__=="__main__": main()
