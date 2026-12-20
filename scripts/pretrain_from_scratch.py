@@ -21,9 +21,10 @@ class Windows(Dataset):
         self.ids=torch.tensor([*encode("\n\n".join(pieces)),257],dtype=torch.long)
         if len(self.ids)<context+2: raise ValueError(f"Each split needs at least {context+1} bytes")
         self.context=context
-    def __len__(self): return len(self.ids)-self.context-1
+    def __len__(self): return max(0,(len(self.ids)-2)//self.context)
     def __getitem__(self,index):
-        x=self.ids[index:index+self.context]; return x,self.ids[index+1:index+self.context+1]
+        start=index*self.context
+        x=self.ids[start:start+self.context]; return x,self.ids[start+1:start+self.context+1]
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
