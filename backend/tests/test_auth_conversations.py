@@ -121,3 +121,35 @@ def test_chat_rejects_client_supplied_system_prompt():
     )
     assert response.status_code == 400
     assert "reserved for Chrissy AI" in response.json()["detail"]
+
+
+
+def test_chat_rejects_assistant_as_final_message():
+    response = client.post(
+        "/api/v1/chat",
+        json={"messages": [
+            {"role": "user", "content": "Hello"},
+            {"role": "assistant", "content": "Hi"},
+        ]},
+    )
+    assert response.status_code == 422
+    assert "final chat message must be from the user" in response.text
+
+
+def test_chat_rejects_blank_message_content():
+    response = client.post(
+        "/api/v1/chat",
+        json={"messages": [{"role": "user", "content": "   "}]},
+    )
+    assert response.status_code == 422
+
+
+def test_chat_normalizes_language_and_message_content():
+    from app.schemas.chat import ChatRequest
+
+    payload = ChatRequest(
+        language="  EN  ",
+        messages=[{"role": "user", "content": "  Hello Chrissy  "}],
+    )
+    assert payload.language == "en"
+    assert payload.messages[0].content == "Hello Chrissy"
