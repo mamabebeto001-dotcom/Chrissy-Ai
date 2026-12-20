@@ -12,7 +12,10 @@ from app.services.embeddings import EmbeddingError, embed_texts
 from app.services.file_text import MAX_TEXT_BYTES, extract_document_text
 from app.services.knowledge import split_document, search_chunks, rank_vector_results, rank_hybrid_results
 
-router = APIRouter(prefix="/knowledge", tags=["knowledge"])\n\nMAX_KNOWLEDGE_SEARCH_CHUNKS = 2_000\nMAX_KNOWLEDGE_DOCUMENTS_LIST = 100
+router = APIRouter(prefix="/knowledge", tags=["knowledge"])
+
+MAX_KNOWLEDGE_SEARCH_CHUNKS = 2_000
+MAX_KNOWLEDGE_DOCUMENTS_LIST = 100
 
 
 def _document_response(document: KnowledgeDocument) -> DocumentResponse:
@@ -75,7 +78,9 @@ async def search_knowledge(payload: SearchRequest, db: Session = Depends(get_db)
         raise HTTPException(status_code=422, detail="Query cannot be empty")
     rows = db.execute(select(KnowledgeChunk.document_id, KnowledgeDocument.filename, KnowledgeChunk.id, KnowledgeChunk.content, KnowledgeChunk.embedding)
         .join(KnowledgeDocument, KnowledgeDocument.id == KnowledgeChunk.document_id)
-        .where(KnowledgeDocument.user_id == user.id)\n        .order_by(KnowledgeDocument.created_at.desc(), KnowledgeChunk.position.asc())\n        .limit(MAX_KNOWLEDGE_SEARCH_CHUNKS)).all()
+        .where(KnowledgeDocument.user_id == user.id)
+        .order_by(KnowledgeDocument.created_at.desc(), KnowledgeChunk.position.asc())
+        .limit(MAX_KNOWLEDGE_SEARCH_CHUNKS)).all()
     if not rows:
         return []
     ids = {(r[0], r[3]): r[2] for r in rows}
