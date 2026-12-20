@@ -1,0 +1,31 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+torch = pytest.importorskip("torch")
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / "scripts"))
+from pretrain_from_scratch import Windows  # noqa: E402
+
+
+def test_training_windows_include_last_complete_context(tmp_path):
+    corpus = tmp_path / "corpus.txt"
+    corpus.write_text("a" * 512, encoding="utf-8")
+
+    dataset = Windows([str(corpus)], context=256)
+
+    # 512 text bytes plus EOS produce 513 tokens, so two complete
+    # next-token windows are available.
+    assert len(dataset) == 2
+    x, y = dataset[1]
+    assert x.shape == y.shape == (256,)
+
+
+def test_training_windows_reject_too_short_corpus(tmp_path):
+    corpus = tmp_path / "short.txt"
+    corpus.write_text("short", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="needs at least"):
+        Windows([str(corpus)], context=256)
