@@ -51,7 +51,7 @@ Set `VITE_API_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local` if the 
 - `DELETE /api/v1/conversations/{id}` — delete an owned conversation.
 - `POST /api/v1/knowledge/documents` — extract and index a private document (PDF, DOCX, XLSX and supported text files).
 - `GET /api/v1/knowledge/documents` — list the signed-in user's indexed documents.
-- `POST /api/v1/knowledge/search` — search only the signed-in user's document chunks.
+- `POST /api/v1/knowledge/search` — lexical, semantic or hybrid search over the signed-in user's document chunks.
 - `DELETE /api/v1/knowledge/documents/{id}` — remove a document and its chunks.
 
 Send `Authorization: Bearer <access_token>` to protected endpoints. Conversation and knowledge-base access is scoped to the authenticated account. Original uploaded files are not retained; extracted text chunks and a content hash are stored for retrieval. If local Ollama embeddings are available, chunks are embedded during ingestion and semantic search is enabled; otherwise the API safely falls back to lexical search.
@@ -75,4 +75,4 @@ Run `alembic upgrade head` from the `backend` directory to create or update tabl
 - Use database backups and restrict database credentials.
 
 ## Current scope
-Authentication, conversation storage, private document ingestion and account-scoped lexical retrieval are implemented. The frontend currently offers account flows, conversation history, document extraction and project ZIP generation. Embeddings/vector search, automatic retrieval inside chat, streaming, full coding-agent execution, and production deployment hardening remain future milestones.
+Authentication, conversation storage, private document ingestion and account-scoped lexical retrieval are implemented. The frontend currently offers account flows, conversation history, document extraction and project ZIP generation. Local embeddings and automatic private knowledge retrieval inside authenticated chat are now implemented. pgvector-backed indexing, streaming, full coding-agent execution, and production deployment hardening remain future milestones.
