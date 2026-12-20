@@ -66,7 +66,7 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$HF_TOKEN" || { echo "HF_TOKEN GitHub Actions secret is missing"; exit 1; }
-          hf auth login --token "$HF_TOKEN" --add-to-git-credential false
+          hf auth login --token "$HF_TOKEN"
       - name: Submit A10G training Job
         env:
           DATASET_REPO: ${{ inputs.dataset_repo }}
