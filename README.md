@@ -66,7 +66,8 @@ The `datasets/` directory contains a curated catalog, normalized JSONL schema, o
 Run `alembic upgrade head` from the `backend` directory to create or update tables. Use `alembic downgrade -1` to reverse the latest migration in development. Back up production data before any migration rollback.
 
 ## Security
-- Never put provider API keys in frontend variables.\n- Keep `PRIVATE_AI_MODE=true` for on-device inference; remote model routing requires an explicit opt-out.
+- Never put provider API keys in frontend variables.
+- Keep `PRIVATE_AI_MODE=true` for on-device inference; remote model routing requires an explicit opt-out.
 - Keep `.env` files out of Git.
 - Replace the example JWT secret with a unique random secret in every deployment.
 - Configure explicit production CORS origins.
