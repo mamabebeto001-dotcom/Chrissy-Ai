@@ -1,3 +1,6 @@
+from io import BytesIO
+from zipfile import ZipFile
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -40,6 +43,17 @@ def test_fullstack_project_zip_contains_expected_files():
     assert response.headers["content-type"] == "application/zip"
     assert response.content.startswith(b"PK")
     assert "ExampleApp.zip" in response.headers["content-disposition"]
+
+    with ZipFile(BytesIO(response.content)) as archive:
+        names = set(archive.namelist())
+        assert {
+            "README.md",
+            "backend/app/main.py",
+            "backend/requirements.txt",
+            "frontend/package.json",
+            "frontend/src/App.tsx",
+        }.issubset(names)
+        assert b'{"status": "ok"}' in archive.read("backend/app/main.py")
 
 
 def test_project_generation_rejects_invalid_template():
