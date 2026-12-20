@@ -1,7 +1,6 @@
 from functools import lru_cache
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-
 class Settings(BaseSettings):
     app_name: str = "Chrissy AI API"
     app_env: str = "development"
@@ -11,19 +10,20 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "development-only-change-this-secret-before-deploying"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
-    # Private mode is the default: model traffic must stay on this machine.
     private_ai_mode: bool = True
     ai_base_url: str = ""
     ai_api_key: str = ""
     ai_model: str = ""
     ai_timeout_seconds: float = 120.0
+    embedding_base_url: str = "http://127.0.0.1:11434"
+    embedding_model: str = "nomic-embed-text"
+    embedding_timeout_seconds: float = 60.0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
-
 
 @lru_cache
 def get_settings() -> Settings:
