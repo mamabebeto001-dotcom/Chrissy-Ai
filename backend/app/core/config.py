@@ -11,16 +11,12 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
     private_ai_mode: bool = True
-    ai_base_url: str = ""
-    ai_api_key: str = ""
-    ai_model: str = ""
-    ai_timeout_seconds: float = 120.0
-    embedding_base_url: str = "http://127.0.0.1:11434"
-    embedding_model: str = "nomic-embed-text"
-    embedding_timeout_seconds: float = 60.0
-
+    chrissy_model_path: str = "../models/chrissy-small"
+    chrissy_max_new_tokens: int = 256
+    embedding_base_url: str = ""
+    embedding_model: str = ""
+    embedding_timeout_seconds: float = 30.0
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-
     @property
     def allowed_origins(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
