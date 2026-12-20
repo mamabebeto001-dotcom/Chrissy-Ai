@@ -13,6 +13,7 @@ from torch.utils.data import Dataset, DataLoader
 
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"ai-engine"))
+sys.path.insert(0,str(ROOT/"scripts"))
 from chrissy_model import ChrissyGPT, encode, VOCAB_SIZE
 from chrissy_data import read_records
 
@@ -49,16 +50,36 @@ def main():
     parser.add_argument("--learning-rate",type=float,default=5e-5)
     parser.add_argument("--seed",type=int,default=42)
     args=parser.parse_args()
-    if args.epochs<1 or args.batch_size<1 or args.learning_rate<=0:
-        parser.error("epochs, batch-size and learning-rate must be positive")
+    if (args.epochs<1 or args.batch_size<1 or not math.isfinite(args.learning_rate)
+        or args.learning_rate<=0):
+        parser.error("epochs and batch-size must be positive; learning-rate must be finite and positive")
     cfg_path=args.foundation/"config.json"; weights_path=args.foundation/"model.pt"
-    if not cfg_path.is_file() or not weights_path.is_file():
-        parser.error("Foundation checkpoint must contain config.json and model.pt")
+    tokenizer_path=args.foundation/"tokenizer.json"
+    if not cfg_path.is_file() or not weights_path.is_file() or not tokenizer_path.is_file():
+        parser.error("Foundation checkpoint must contain config.json, model.pt and tokenizer.json")
+    if weights_path.stat().st_size > 512 * 1024 * 1024:
+        parser.error("Foundation checkpoint exceeds the 512 MiB safety limit")
     cfg=json.loads(cfg_path.read_text(encoding="utf-8"))
+    limits={"width":1024,"layers":24,"heads":16,"context":4096}
     if (cfg.get("architecture")!="ChrissyGPT" or cfg.get("initialization")!="random_normal"
         or cfg.get("pretrained_source") is not None or cfg.get("tokenizer")!="chrissy_utf8_byte_v1"
         or cfg.get("vocab_size")!=VOCAB_SIZE):
         parser.error("Foundation checkpoint is not verified ChrissyGPT from-scratch format")
+    dims={}
+    for key,maximum in limits.items():
+        value=cfg.get(key)
+        if isinstance(value,bool) or not isinstance(value,int) or value<1 or value>maximum:
+            parser.error(f"Foundation {key} must be an integer between 1 and {maximum}")
+        dims[key]=value
+    if dims["width"] % dims["heads"]:
+        parser.error("Foundation width must be divisible by heads")
+    estimated=12*dims["layers"]*dims["width"]**2+2*dims["width"]*VOCAB_SIZE+dims["context"]*dims["width"]
+    if estimated>100_000_000:
+        parser.error("Foundation checkpoint exceeds the 100M parameter safety budget")
+    tokenizer_meta=json.loads(tokenizer_path.read_text(encoding="utf-8"))
+    if (not isinstance(tokenizer_meta,dict) or tokenizer_meta.get("type")!="chrissy_utf8_byte_v1"
+        or tokenizer_meta.get("vocab_size")!=VOCAB_SIZE):
+        parser.error("Foundation tokenizer metadata is invalid or incompatible")
     train_rows,val_rows=read_records(args.data)
     random.seed(args.seed); torch.manual_seed(args.seed)
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
