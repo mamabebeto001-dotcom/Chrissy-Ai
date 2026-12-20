@@ -8,6 +8,7 @@ from app.api.routes.conversations import router as conversations_router
 from app.api.routes.projects import router as projects_router
 from app.api.routes.system import router as system_router
 from app.api.routes.files import router as files_router
+from app.api.routes.models import router as models_router
 
 settings = get_settings()
 app = FastAPI(title=settings.app_name, version="0.2.0", description="Chrissy AI API with authenticated accounts and conversation storage.")
@@ -32,3 +33,4 @@ app.include_router(code_router, prefix=settings.api_prefix)
 app.include_router(conversations_router, prefix=settings.api_prefix)
 app.include_router(projects_router, prefix=settings.api_prefix)
 app.include_router(files_router, prefix=settings.api_prefix)
+app.include_router(models_router, prefix=settings.api_prefix)
