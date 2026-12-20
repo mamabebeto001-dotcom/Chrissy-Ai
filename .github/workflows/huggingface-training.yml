@@ -1,32 +1,33 @@
 name: Chrissy AI — Train proprietary model from scratch
+
 on:
   workflow_dispatch:
     inputs:
       dataset_repo:
-        description: Hugging Face dataset repository containing reviewed UTF-8 train/validation text files
+        description: Hugging Face dataset repository containing reviewed JSONL splits
         required: true
         type: string
       train_file:
-        description: Training corpus filename
+        description: Training JSONL file
         required: true
-        default: train.txt
+        default: train.jsonl
         type: string
       validation_file:
-        description: Held-out validation corpus filename
+        description: Held-out validation JSONL file
         required: true
-        default: validation.txt
+        default: validation.jsonl
         type: string
       model_repo:
         description: Destination Hugging Face model repository
         required: true
         type: string
       epochs:
-        description: Epochs
+        description: Number of training epochs
         required: true
-        default: "1"
+        default: "3"
         type: string
       private_model:
-        description: Keep destination model repository private
+        description: Keep model repository private
         required: true
         default: true
         type: boolean
@@ -40,19 +41,17 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - name: Validate inputs
+      - name: Validate repository identifiers
         env:
           DATASET_REPO: ${{ inputs.dataset_repo }}
           MODEL_REPO: ${{ inputs.model_repo }}
-          EPOCHS: ${{ inputs.epochs }}
         run: |
           set -euo pipefail
-          [[ "$DATASET_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid dataset repo"; exit 1; }
-          [[ "$MODEL_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid model repo"; exit 1; }
-          [[ "$EPOCHS" =~ ^[1-9][0-9]*$ ]] || { echo "Epochs must be a positive integer"; exit 1; }
+          [[ "$DATASET_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid dataset repository"; exit 1; }
+          [[ "$MODEL_REPO" =~ ^[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || { echo "Invalid model repository"; exit 1; }
       - name: Install Hugging Face CLI
         run: python -m pip install --upgrade huggingface_hub
-      - name: Authenticate without printing token
+      - name: Authenticate
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
