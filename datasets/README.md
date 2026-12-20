@@ -1,23 +1,21 @@
 # Chrissy AI datasets
 
-This is a dataset workspace, not a dump of third-party corpora.
+This workspace supplies data for Chrissy's own model, trained from random
+initialization. It is not a pretrained-model adapter workflow.
 
-- `catalog.json`: curated candidates, tasks, language scope and license notes.
-- `samples/`: original project-authored examples for smoke tests.
-- `raw/<key>/`: downloaded sources (ignored by Git).
-- `processed/<key>/`: normalized, deduplicated and split data (ignored).
-- `manifests/`: provenance, source revision, license and checksum records.
-- `schemas/record.schema.json`: normalized JSONL contract.
+- `catalog.json`: candidate sources and license notes; review each before use.
+- `samples/`: original demo examples for software smoke tests only.
+- `raw/`, `processed/`: ignored corpus directories.
+- `manifests/`: provenance, revision, license, checksum, language and split records.
 
-Chrissy AI is not trained from scratch. Its primary knowledge path is local retrieval (RAG): user-owned files and approved collections are parsed, chunked, embedded locally, indexed, retrieved and cited. Public datasets are optional for evaluation or later fine-tuning of open models.
+## Data stages
+1. **Pretraining:** large, deduplicated, legally usable raw text with provenance.
+2. **Instruction:** reviewed prompt/response pairs for assistant behavior, safety and tools.
+3. **Validation/test:** held-out data never mixed into training.
+4. **Retrieval:** private files/reference docs; retrieval does not train model weights.
 
-Never mix train and evaluation splits. Keep benchmark test data out of training. Review each current dataset card and license; terms can change. Gated datasets require a human to accept terms. Do not commit third-party corpus payloads or model weights.
-
-```bash
-pip install -r backend/requirements.txt
-python scripts/dataset_manager.py list
-python scripts/dataset_manager.py download gsm8k
-python scripts/dataset_manager.py validate datasets/samples/kinyarwanda_seed.jsonl
-```
-
-The downloader fetches only one selected catalog entry. It does not fetch every dataset. Large corpora such as FLEURS should be selected by language/config with the Hugging Face datasets library rather than mirrored wholesale.
+The five Kinyarwanda seed examples are tagged `demo` and deliberately excluded
+from training. They are not enough to create a useful model. Do not relabel them
+to bypass the split guard. Audit licenses, PII, duplicates, quality and language
+balance before any GPU job. The current trainer consumes normalized input/target
+rows as UTF-8 byte sequences.
