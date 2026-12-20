@@ -8,6 +8,7 @@ class ChatMessage(BaseModel):
 
 
 class ChatRequest(BaseModel):
+    conversation_id: str | None = Field(default=None, min_length=1, max_length=36)
     messages: list[ChatMessage] = Field(min_length=1, max_length=40)
     language: str = Field(default="auto", min_length=2, max_length=30)
 
