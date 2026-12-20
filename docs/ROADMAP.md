@@ -3,6 +3,7 @@
 ## Foundation delivered
 - React + TypeScript responsive chat shell with browser-local conversation persistence.
 - FastAPI service and OpenAI-compatible provider adapter; local-first private AI mode is the default and blocks remote model URLs unless explicitly opted out. Ollama-compatible local inference is supported.
+- Local model status endpoint checks Ollama availability without returning credentials; chat header displays local model readiness.
 - Health endpoints, typed chat payloads and baseline service tests.
 - Language instruction utilities for Kinyarwanda, English, French, Swahili, Spanish, Portuguese, Arabic and Chinese.
 - Text chunking and lexical retrieval baseline.
