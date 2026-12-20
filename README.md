@@ -45,7 +45,7 @@ using accounts outside local development.
 1. **Foundation pretraining:** licensed raw UTF-8 text; use
    `scripts/pretrain_from_scratch.py` with separate train/validation files.
 2. **Instruction training:** reviewed prompt/response JSONL data via
-   `scripts/train_from_scratch.py`.
+   `scripts/instruction_tune.py`, initialized from the saved foundation checkpoint.
 3. **Evaluation:** held-out multilingual, reasoning, coding, factuality and
    safety tests before enabling real use.
 
