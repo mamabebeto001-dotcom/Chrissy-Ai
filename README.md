@@ -74,10 +74,15 @@ not a real training corpus. A tiny run is a pipeline smoke test, not a
 ChatGPT-equivalent model.
 
 ### Download a trained checkpoint
-Download the files from your private Hugging Face model repository into
-`models/chrissy-small/` so the local API can load `config.json`,
-`model.pt` and `tokenizer.json`. Set `CHRISSY_MODEL_PATH` if using another
-directory. Install PyTorch in the backend environment to enable native inference.
+Install a checkpoint downloaded from your private Hugging Face model repository:
+```bash
+pip install huggingface_hub
+python scripts/install_chrissy_checkpoint.py --repo YOUR_HF_USERNAME/chrissygpt-kinyarwanda-pilot
+pip install -r backend/requirements-training.txt
+``
+The installer checks that the checkpoint is ChrissyGPT with random initialization
+and the Chrissy byte tokenizer before accepting it. Set `CHRISSY_MODEL_PATH` if
+you use another directory. Restart the backend to load the checkpoint.
 
 ## API highlights
 - `POST /api/v1/auth/register`, `POST /api/v1/auth/login`, `GET /api/v1/auth/me`
