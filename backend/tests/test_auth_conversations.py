@@ -235,3 +235,65 @@ def test_conversation_message_limit_is_enforced(monkeypatch):
     )
     assert first.status_code == 201
     assert second.status_code == 409
+
+
+
+def test_conversation_and_message_history_pagination():
+    account = client.post(
+        "/api/v1/auth/register",
+        json={"email": "pagination@example.com", "password": "strong-pass-123"},
+    ).json()
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+
+    conversation_ids = []
+    for index in range(3):
+        created = client.post(
+            "/api/v1/conversations",
+            headers=headers,
+            json={"title": f"Conversation {index}"},
+        )
+        assert created.status_code == 201
+        conversation_ids.append(created.json()["id"])
+
+    listing = client.get(
+        "/api/v1/conversations?offset=0&limit=2",
+        headers=headers,
+    )
+    assert listing.status_code == 200
+    assert len(listing.json()) == 2
+    next_page = client.get(
+        "/api/v1/conversations?offset=2&limit=2",
+        headers=headers,
+    )
+    assert next_page.status_code == 200
+    assert len(next_page.json()) == 1
+
+    conversation_id = conversation_ids[0]
+    for index in range(3):
+        saved = client.post(
+            f"/api/v1/conversations/{conversation_id}/messages",
+            headers=headers,
+            json={"role": "user", "content": f"Message {index}"},
+        )
+        assert saved.status_code == 201
+
+    first_page = client.get(
+        f"/api/v1/conversations/{conversation_id}/messages?offset=0&limit=2",
+        headers=headers,
+    )
+    second_page = client.get(
+        f"/api/v1/conversations/{conversation_id}/messages?offset=2&limit=2",
+        headers=headers,
+    )
+    assert [item["content"] for item in first_page.json()] == ["Message 0", "Message 1"]
+    assert [item["content"] for item in second_page.json()] == ["Message 2"]
+
+
+def test_conversation_pagination_rejects_invalid_limits():
+    account = client.post(
+        "/api/v1/auth/register",
+        json={"email": "pagination-limit@example.com", "password": "strong-pass-123"},
+    ).json()
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    assert client.get("/api/v1/conversations?limit=0", headers=headers).status_code == 422
+    assert client.get("/api/v1/conversations?limit=101", headers=headers).status_code == 422
