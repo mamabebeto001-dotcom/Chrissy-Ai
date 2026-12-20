@@ -133,7 +133,19 @@ def main() -> int:
     model.print_trainable_parameters()
 
     def collate(batch):
-        return tokenizer.pad(batch, padding=True, return_tensors="pt")
+        # Keep prompt labels masked with -100 and pad labels independently.
+        max_len = max(item["input_ids"].shape[0] for item in batch)
+        input_ids, attention_masks, labels = [], [], []
+        for item in batch:
+            pad = max_len - item["input_ids"].shape[0]
+            input_ids.append(torch.nn.functional.pad(item["input_ids"], (0, pad), value=tokenizer.pad_token_id))
+            attention_masks.append(torch.nn.functional.pad(item["attention_mask"], (0, pad), value=0))
+            labels.append(torch.nn.functional.pad(item["labels"], (0, pad), value=-100))
+        return {
+            "input_ids": torch.stack(input_ids),
+            "attention_mask": torch.stack(attention_masks),
+            "labels": torch.stack(labels),
+        }
 
     training_args = TrainingArguments(
         output_dir=str(args.output / "checkpoints"),
