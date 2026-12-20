@@ -11,10 +11,12 @@ class Settings(BaseSettings):
     jwt_secret_key: str = "development-only-change-this-secret-before-deploying"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
+    # Private mode is the default: model traffic must stay on this machine.
+    private_ai_mode: bool = True
     ai_base_url: str = ""
     ai_api_key: str = ""
     ai_model: str = ""
-    ai_timeout_seconds: float = 45.0
+    ai_timeout_seconds: float = 120.0
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
