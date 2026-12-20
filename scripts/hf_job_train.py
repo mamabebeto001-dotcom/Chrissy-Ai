@@ -2,6 +2,10 @@
 # requires-python = ">=3.11"
 # dependencies = [
 #   "huggingface_hub>=0.30",
+#   "torch>=2.4",
+#   "transformers>=4.46,<5",
+#   "peft>=0.13,<1",
+#   "accelerate>=1.1,<2",
 # ]
 # [tool.hf-jobs]
 # flavor = "a10g-small"
@@ -49,10 +53,11 @@ def main() -> int:
         root = Path(temp)
         source = root / "Chrissy-Ai"
         subprocess.run(
-            ["git", "clone", "--depth", "1", "--branch", args.revision,
+            ["git", "clone", "--no-checkout", "--depth", "1",
              "https://github.com/mamabebeto001-dotcom/Chrissy-Ai.git", str(source)],
             check=True,
         )
+        subprocess.run(["git", "-C", str(source), "checkout", args.revision], check=True)
         data_dir = root / "data"
         data_dir.mkdir()
         train_path = hf_hub_download(
