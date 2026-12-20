@@ -1,195 +1,151 @@
 #!/usr/bin/env python3
-"""Fine-tune a local causal LM with LoRA using Chrissy normalized JSONL data.
+"""Train the proprietary Chrissy decoder-only Transformer from random initialization.
 
-Only records marked train and validation are accepted. Demo/test records are
-never silently promoted into training data.
+No pretrained weights, external tokenizer, model hub checkpoint, or adapter is used.
+Input JSONL rows use the project schema; only train/validation splits are consumed.
 """
 from __future__ import annotations
-
-import argparse
-import json
-import random
+import argparse, json, math, random
 from pathlib import Path
 from typing import Any
+import torch
+from torch import nn
+from torch.utils.data import Dataset, DataLoader
 
 ROOT = Path(__file__).resolve().parents[1]
+VOCAB_SIZE = 258  # all UTF-8 bytes plus PAD and EOS
+PAD, EOS = 256, 257
 REQUIRED = {"id", "source", "task", "language", "input", "target", "split"}
-ALLOWED_SPLITS = {"train", "validation"}
 
+class ByteTokenizer:
+    """Deterministic UTF-8 byte tokenizer; no downloaded vocabulary."""
+    vocab_size = VOCAB_SIZE
+    def encode(self, text: str, add_eos: bool = True) -> list[int]:
+        ids = list(text.encode("utf-8"))
+        return ids + ([EOS] if add_eos else [])
+    def decode(self, ids: list[int]) -> str:
+        return bytes(i for i in ids if 0 <= i < 256).decode("utf-8", errors="replace")
+    def save(self, path: Path) -> None:
+        path.write_text(json.dumps({"type":"chrissy_utf8_byte_v1","vocab_size":VOCAB_SIZE,"pad_id":PAD,"eos_id":EOS}, indent=2), encoding="utf-8")
 
-def read_records(paths: list[Path]) -> list[dict[str, Any]]:
-    records: list[dict[str, Any]] = []
-    seen: set[str] = set()
+def read_records(paths: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
+    rows=[]; seen=set()
     for path in paths:
         with path.open(encoding="utf-8") as stream:
-            for line_number, line in enumerate(stream, 1):
-                if not line.strip():
-                    continue
-                try:
-                    row = json.loads(line)
-                except json.JSONDecodeError as exc:
-                    raise ValueError(f"{path}:{line_number}: invalid JSON") from exc
-                if not isinstance(row, dict) or not REQUIRED.issubset(row):
-                    raise ValueError(f"{path}:{line_number}: required fields missing")
-                if row["split"] not in ALLOWED_SPLITS:
-                    continue
-                if not all(isinstance(row[k], str) and row[k].strip() for k in ("id", "input", "target", "language")):
-                    raise ValueError(f"{path}:{line_number}: id/input/target/language must be non-empty strings")
-                if row["id"] in seen:
-                    raise ValueError(f"Duplicate record id: {row['id']}")
-                seen.add(row["id"])
-                records.append(row)
-    train = [r for r in records if r["split"] == "train"]
-    validation = [r for r in records if r["split"] == "validation"]
-    if not train:
-        raise ValueError("No train records found. Add curated JSONL records with split='train'; demo/test data is excluded.")
-    if not validation:
-        raise ValueError("No validation records found. Add held-out records with split='validation'.")
-    train_ids = {r["id"] for r in train}
-    if train_ids.intersection(r["id"] for r in validation):
-        raise ValueError("Train/validation record leakage detected.")
-    return records
+            for n,line in enumerate(stream,1):
+                if not line.strip(): continue
+                row=json.loads(line)
+                if not isinstance(row,dict) or not REQUIRED.issubset(row):
+                    raise ValueError(f"{path}:{n}: missing normalized dataset fields")
+                if row["split"] not in {"train","validation"}: continue
+                for key in ("id","input","target","language"):
+                    if not isinstance(row[key],str) or not row[key].strip(): raise ValueError(f"{path}:{n}: invalid {key}")
+                if row["id"] in seen: raise ValueError(f"Duplicate record id: {row['id']}")
+                seen.add(row["id"]); rows.append(row)
+    train=[r for r in rows if r["split"]=="train"]; val=[r for r in rows if r["split"]=="validation"]
+    if not train or not val: raise ValueError("Require separate non-empty train and validation splits; demo/test are excluded.")
+    return train,val
 
+class Blocks(Dataset):
+    def __init__(self, rows, tokenizer, context):
+        tokens=[]
+        for r in rows:
+            text=f"User ({r['language']}): {r['input']}\nChrissy: {r['target']}\n"
+            tokens.extend(tokenizer.encode(text))
+        self.blocks=[torch.tensor(tokens[i:i+context+1],dtype=torch.long) for i in range(0,len(tokens)-1,context)]
+        self.blocks=[x for x in self.blocks if len(x)>=2]
+        if not self.blocks: raise ValueError("Not enough token data to create a training block.")
+    def __len__(self): return len(self.blocks)
+    def __getitem__(self,i):
+        x=self.blocks[i]
+        return x[:-1],x[1:]
 
-def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--data", action="append", type=Path, required=True, help="Normalized JSONL file; repeat for multiple files")
-    parser.add_argument("--base-model", default="Qwen/Qwen2.5-0.5B-Instruct")
-    parser.add_argument("--output", type=Path, default=ROOT / "models" / "adapters" / "chrissy-kinyarwanda")
-    parser.add_argument("--epochs", type=float, default=2.0)
-    parser.add_argument("--learning-rate", type=float, default=2e-4)
-    parser.add_argument("--batch-size", type=int, default=1)
-    parser.add_argument("--max-length", type=int, default=1024)
-    parser.add_argument("--seed", type=int, default=42)
-    args = parser.parse_args()
+class ChrissyGPT(nn.Module):
+    def __init__(self, vocab_size=VOCAB_SIZE, width=256, layers=4, heads=4, context=512, dropout=.1):
+        super().__init__()
+        self.context=context
+        self.token=nn.Embedding(vocab_size,width)
+        self.position=nn.Embedding(context,width)
+        layer=nn.TransformerEncoderLayer(d_model=width,nhead=heads,dim_feedforward=4*width,dropout=dropout,batch_first=True,norm_first=True,activation="gelu")
+        self.blocks=nn.TransformerEncoder(layer,num_layers=layers,enable_nested_tensor=False)
+        self.norm=nn.LayerNorm(width)
+        self.lm_head=nn.Linear(width,vocab_size,bias=False)
+        self.lm_head.weight=self.token.weight
+        self.apply(self._init)
+    @staticmethod
+    def _init(module):
+        if isinstance(module,nn.Linear): nn.init.normal_(module.weight,mean=0.0,std=.02); 
+        if isinstance(module,nn.Linear) and module.bias is not None: nn.init.zeros_(module.bias)
+        if isinstance(module,nn.Embedding): nn.init.normal_(module.weight,mean=0.0,std=.02)
+    def forward(self,ids):
+        b,t=ids.shape
+        if t>self.context: raise ValueError("Sequence exceeds model context length")
+        pos=torch.arange(t,device=ids.device)
+        x=self.token(ids)+self.position(pos)[None,:,:]
+        mask=torch.triu(torch.ones(t,t,device=ids.device,dtype=torch.bool),diagonal=1)
+        x=self.blocks(x,mask=mask)
+        return self.lm_head(self.norm(x))
 
-    if args.epochs <= 0 or args.learning_rate <= 0 or args.batch_size < 1 or args.max_length < 128:
-        parser.error("epochs/learning-rate must be positive, batch-size >= 1, max-length >= 128")
-    try:
-        records = read_records(args.data)
-    except (OSError, ValueError) as exc:
-        parser.error(str(exc))
+@torch.no_grad()
+def evaluate(model, loader, device):
+    model.eval(); total=0.; count=0
+    for x,y in loader:
+        x,y=x.to(device),y.to(device)
+        loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB_SIZE),y.reshape(-1))
+        total+=loss.item()*y.numel(); count+=y.numel()
+    model.train()
+    return total/max(count,1)
 
-    train_rows = [r for r in records if r["split"] == "train"]
-    validation_rows = [r for r in records if r["split"] == "validation"]
-    print(f"Prepared {len(train_rows)} train and {len(validation_rows)} validation records.")
-    print(f"Base model: {args.base_model}")
-    print("Loading optional training dependencies; model weights may require several GB of disk/RAM.")
-
-    try:
-        import torch
-        from torch.utils.data import Dataset
-        from transformers import AutoModelForCausalLM, AutoTokenizer, Trainer, TrainingArguments
-        from peft import LoraConfig, get_peft_model
-    except ImportError as exc:
-        raise SystemExit(
-            "Training dependencies missing. Install: pip install -r backend/requirements-training.txt"
-        ) from exc
-
-    random.seed(args.seed)
-    torch.manual_seed(args.seed)
-    tokenizer = AutoTokenizer.from_pretrained(args.base_model, use_fast=True)
-    if tokenizer.pad_token is None:
-        tokenizer.pad_token = tokenizer.eos_token
-
-    def format_record(row: dict[str, str]) -> tuple[str, str]:
-        prompt = (
-            f"<|im_start|>system\nYou are Chrissy AI, a helpful multilingual assistant. "
-            f"Respond in the language requested by the user.\n"
-            f"<|im_start|>user\n[{row['language']}] {row['input']}\n<|im_start|>assistant\n"
-        )
-        return prompt, row["target"] + (tokenizer.eos_token or "")
-
-    class SupervisedDataset(Dataset):
-        def __init__(self, rows: list[dict[str, str]]):
-            self.items = []
-            for row in rows:
-                prompt, answer = format_record(row)
-                prompt_ids = tokenizer(prompt, add_special_tokens=False, truncation=True, max_length=args.max_length - 1)["input_ids"]
-                answer_ids = tokenizer(answer, add_special_tokens=False, truncation=True, max_length=max(1, args.max_length-len(prompt_ids)))["input_ids"]
-                ids = (prompt_ids + answer_ids)[:args.max_length]
-                labels = ([-100] * min(len(prompt_ids), len(ids))) + answer_ids
-                labels = labels[:len(ids)]
-                if not answer_ids:
-                    continue
-                self.items.append({"input_ids": ids, "attention_mask": [1] * len(ids), "labels": labels})
-            if not self.items:
-                raise ValueError("All examples became empty after tokenization; review max-length and dataset.")
-
-        def __len__(self):
-            return len(self.items)
-
-        def __getitem__(self, index):
-            return {k: torch.tensor(v, dtype=torch.long) for k, v in self.items[index].items()}
-
-    model = AutoModelForCausalLM.from_pretrained(args.base_model)
-    model.config.use_cache = False
-    lora = LoraConfig(
-        r=8, lora_alpha=16, lora_dropout=0.05, bias="none",
-        task_type="CAUSAL_LM",
-        target_modules=["q_proj", "k_proj", "v_proj", "o_proj", "gate_proj", "up_proj", "down_proj"],
-    )
-    model = get_peft_model(model, lora)
-    model.print_trainable_parameters()
-
-    def collate(batch):
-        # Keep prompt labels masked with -100 and pad labels independently.
-        max_len = max(item["input_ids"].shape[0] for item in batch)
-        input_ids, attention_masks, labels = [], [], []
-        for item in batch:
-            pad = max_len - item["input_ids"].shape[0]
-            input_ids.append(torch.nn.functional.pad(item["input_ids"], (0, pad), value=tokenizer.pad_token_id))
-            attention_masks.append(torch.nn.functional.pad(item["attention_mask"], (0, pad), value=0))
-            labels.append(torch.nn.functional.pad(item["labels"], (0, pad), value=-100))
-        return {
-            "input_ids": torch.stack(input_ids),
-            "attention_mask": torch.stack(attention_masks),
-            "labels": torch.stack(labels),
-        }
-
-    training_args = TrainingArguments(
-        output_dir=str(args.output / "checkpoints"),
-        num_train_epochs=args.epochs,
-        learning_rate=args.learning_rate,
-        per_device_train_batch_size=args.batch_size,
-        per_device_eval_batch_size=args.batch_size,
-        gradient_accumulation_steps=8,
-        logging_steps=5,
-        eval_strategy="epoch",
-        save_strategy="epoch",
-        save_total_limit=2,
-        load_best_model_at_end=True,
-        report_to="none",
-        fp16=bool(torch.cuda.is_available()),
-        seed=args.seed,
-        data_seed=args.seed,
-    )
-    trainer = Trainer(
-        model=model,
-        args=training_args,
-        train_dataset=SupervisedDataset(train_rows),
-        eval_dataset=SupervisedDataset(validation_rows),
-        data_collator=collate,
-    )
-    result = trainer.train()
-    args.output.mkdir(parents=True, exist_ok=True)
-    trainer.model.save_pretrained(args.output)
-    tokenizer.save_pretrained(args.output)
-    manifest = {
-        "base_model": args.base_model,
-        "adapter_type": "LoRA",
-        "train_records": len(train_rows),
-        "validation_records": len(validation_rows),
-        "epochs": args.epochs,
-        "learning_rate": args.learning_rate,
-        "seed": args.seed,
-        "train_metrics": result.metrics,
-        "warning": "Evaluate multilingual quality and safety before deployment.",
-    }
-    (args.output / "training_manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    print(f"Adapter saved to {args.output}")
-    return 0
-
-
-if __name__ == "__main__":
-    raise SystemExit(main())
+def main():
+    p=argparse.ArgumentParser(description=__doc__)
+    p.add_argument("--data",action="append",type=Path,required=True)
+    p.add_argument("--output",type=Path,default=ROOT/"models"/"chrissy-small")
+    p.add_argument("--epochs",type=int,default=3)
+    p.add_argument("--learning-rate",type=float,default=3e-4)
+    p.add_argument("--batch-size",type=int,default=8)
+    p.add_argument("--context",type=int,default=256)
+    p.add_argument("--width",type=int,default=256)
+    p.add_argument("--layers",type=int,default=4)
+    p.add_argument("--heads",type=int,default=4)
+    p.add_argument("--seed",type=int,default=42)
+    p.add_argument("--resume",action="store_true")
+    a=p.parse_args()
+    if a.epochs<1 or a.batch_size<1 or a.context<32 or a.width%a.heads: p.error("Invalid model/training dimensions")
+    train_rows,val_rows=read_records(a.data)
+    random.seed(a.seed); torch.manual_seed(a.seed)
+    device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
+    tok=ByteTokenizer()
+    train=DataLoader(Blocks(train_rows,tok,a.context),batch_size=a.batch_size,shuffle=True)
+    val=DataLoader(Blocks(val_rows,tok,a.context),batch_size=a.batch_size)
+    cfg={"architecture":"ChrissyGPT","initialization":"random_normal","pretrained_source":None,"tokenizer":"chrissy_utf8_byte_v1","vocab_size":VOCAB_SIZE,"width":a.width,"layers":a.layers,"heads":a.heads,"context":a.context,"dropout":0.1}
+    model=ChrissyGPT(width=a.width,layers=a.layers,heads=a.heads,context=a.context).to(device)
+    a.output.mkdir(parents=True,exist_ok=True)
+    optimizer=torch.optim.AdamW(model.parameters(),lr=a.learning_rate,weight_decay=.1)
+    start=0
+    checkpoint=a.output/"checkpoint.pt"
+    if a.resume and checkpoint.exists():
+        state=torch.load(checkpoint,map_location=device,weights_only=True)
+        if state["config"]!=cfg: raise ValueError("Checkpoint architecture differs from requested configuration")
+        model.load_state_dict(state["model"]); optimizer.load_state_dict(state["optimizer"]); start=state["epoch"]
+    best=float("inf"); history=[]
+    for epoch in range(start,a.epochs):
+        model.train(); total=0.; count=0
+        for x,y in train:
+            x,y=x.to(device),y.to(device)
+            optimizer.zero_grad(set_to_none=True)
+            logits=model(x)
+            loss=nn.functional.cross_entropy(logits.reshape(-1,VOCAB_SIZE),y.reshape(-1))
+            loss.backward(); torch.nn.utils.clip_grad_norm_(model.parameters(),1.0); optimizer.step()
+            total+=loss.item()*y.numel(); count+=y.numel()
+        val_loss=evaluate(model,val,device)
+        row={"epoch":epoch+1,"train_loss":total/max(count,1),"validation_loss":val_loss,"validation_perplexity":math.exp(min(val_loss,20))}
+        history.append(row); print(json.dumps(row),flush=True)
+        torch.save({"epoch":epoch+1,"config":cfg,"model":model.state_dict(),"optimizer":optimizer.state_dict()},checkpoint)
+        if val_loss<best:
+            best=val_loss; torch.save(model.state_dict(),a.output/"model.pt")
+    (a.output/"config.json").write_text(json.dumps(cfg,indent=2),encoding="utf-8")
+    tok.save(a.output/"tokenizer.json")
+    manifest={"model":"ChrissyGPT","from_scratch":True,"pretrained_model":None,"train_records":len(train_rows),"validation_records":len(val_rows),"epochs_completed":a.epochs,"seed":a.seed,"device":str(device),"history":history,"best_validation_loss":best,"warning":"A successful run proves pipeline execution, not production-level language capability."}
+    (a.output/"training_manifest.json").write_text(json.dumps(manifest,indent=2),encoding="utf-8")
+    print(f"Chrissy model checkpoint saved: {a.output}",flush=True)
+if __name__=="__main__": main()
