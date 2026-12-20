@@ -4,6 +4,8 @@ import json,os
 from pathlib import Path
 from functools import lru_cache
 DEFAULT_MODEL_DIR=Path(__file__).resolve().parents[3]/"models"/"chrissy-small"
+MODEL_DIR=Path(os.getenv("CHRISSY_MODEL_PATH",str(DEFAULT_MODEL_DIR)))
+if not MODEL_DIR.is_absolute(): MODEL_DIR=(Path(__file__).resolve().parents[3]/MODEL_DIR).resolve()
 class NativeModelUnavailable(RuntimeError): pass
 
 def _build_model(torch,cfg):
@@ -27,8 +29,7 @@ class ChrissyByteTokenizer:
 def load_model():
  try: import torch
  except ImportError as exc: raise NativeModelUnavailable("PyTorch is not installed. Install backend/requirements-training.txt to run the native model.") from exc
- model_dir=Path(os.getenv("CHRISSY_MODEL_PATH",str(DEFAULT_MODEL_DIR)))
- if not model_dir.is_absolute(): model_dir=(Path(__file__).resolve().parents[3]/model_dir).resolve()
+ model_dir=MODEL_DIR
  config_path=model_dir/"config.json"; weights_path=model_dir/"model.pt"
  if not config_path.is_file() or not weights_path.is_file(): raise NativeModelUnavailable("Chrissy's proprietary model has not been trained yet.")
  cfg=json.loads(config_path.read_text(encoding="utf-8"))
