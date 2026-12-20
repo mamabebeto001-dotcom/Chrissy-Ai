@@ -1,0 +1,96 @@
+{
+  "version": 1,
+  "policy": "Metadata only; check current dataset cards, licenses, provenance, splits and size before use.",
+  "datasets": [
+    {
+      "key": "gsm8k",
+      "repo_id": "openai/gsm8k",
+      "task": [
+        "math_reasoning",
+        "evaluation"
+      ],
+      "languages": [
+        "en"
+      ],
+      "license": "MIT",
+      "license_review_required": false,
+      "training_allowed": true,
+      "notes": "Use train for training and test only for held-out evaluation."
+    },
+    {
+      "key": "mbpp",
+      "repo_id": "google-research-datasets/mbpp",
+      "task": [
+        "python_code_generation",
+        "code_evaluation"
+      ],
+      "languages": [
+        "en"
+      ],
+      "license": "Apache-2.0 (verify current card)",
+      "license_review_required": true,
+      "training_allowed": false,
+      "notes": "Evaluation-only until current card and source-code licensing are reviewed."
+    },
+    {
+      "key": "fleurs",
+      "repo_id": "google/fleurs",
+      "task": [
+        "speech_recognition",
+        "speech_language_understanding"
+      ],
+      "languages": [
+        "multilingual"
+      ],
+      "license": "CC-BY-4.0",
+      "license_review_required": false,
+      "training_allowed": true,
+      "notes": "Large corpus (about 350 GB complete); fetch only selected language/config and splits."
+    },
+    {
+      "key": "flores_plus",
+      "repo_id": "openlanguagedata/flores_plus",
+      "task": [
+        "machine_translation",
+        "multilingual_evaluation"
+      ],
+      "languages": [
+        "231 language varieties; verify Kinyarwanda coverage"
+      ],
+      "license": "CC-BY-SA-4.0",
+      "license_review_required": true,
+      "training_allowed": false,
+      "notes": "Evaluation-first; review share-alike obligations and language coverage."
+    },
+    {
+      "key": "ultrachat_200k",
+      "repo_id": "HuggingFaceH4/ultrachat_200k",
+      "task": [
+        "conversation",
+        "instruction_following"
+      ],
+      "languages": [
+        "en"
+      ],
+      "license": "Check current dataset card",
+      "license_review_required": true,
+      "training_allowed": false,
+      "notes": "Candidate only; verify license and provenance before use."
+    },
+    {
+      "key": "common_voice",
+      "repo_id": "mozilla-foundation/common_voice_17_0",
+      "task": [
+        "speech_recognition",
+        "speech_generation"
+      ],
+      "languages": [
+        "multilingual"
+      ],
+      "license": "Check current release terms",
+      "license_review_required": true,
+      "training_allowed": false,
+      "notes": "Gated/release-specific terms may apply; human acceptance required."
+    }
+  ]
+}
