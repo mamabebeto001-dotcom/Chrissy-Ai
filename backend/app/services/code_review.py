@@ -13,10 +13,10 @@ class Finding:
 
 
 RULES = [
-    ("possible-secret", "critical", re.compile(r"(?i)(api[_-]?key|secret|password|token)\\s*[:=]\\s*['\"][^'\"]{8,}['\"]"), "A credential-like literal may be committed.", "Move secrets to environment variables and rotate exposed credentials."),
-    ("dynamic-eval", "high", re.compile(r"\\beval\\s*\\("), "Dynamic eval can execute untrusted input.", "Avoid eval; use explicit parsing or safe dispatch."),
-    ("debugger", "low", re.compile(r"\\bdebugger\\s*;?"), "A debugger statement remains in the code.", "Remove debugger statements before release."),
-    ("todo", "info", re.compile(r"\\b(TODO|FIXME)\\b"), "An unfinished-work marker is present.", "Resolve or track this item before release."),
+    ("possible-secret", "critical", re.compile(r"(?i)(api[_-]?key|secret|password|token)\s*[:=]\s*['\"][^'\"]{8,}['\"]"), "A credential-like literal may be committed.", "Move secrets to environment variables and rotate exposed credentials."),
+    ("dynamic-eval", "high", re.compile(r"\beval\s*\("), "Dynamic eval can execute untrusted input.", "Avoid eval; use explicit parsing or safe dispatch."),
+    ("debugger", "low", re.compile(r"\bdebugger\s*;?"), "A debugger statement remains in the code.", "Remove debugger statements before release."),
+    ("todo", "info", re.compile(r"\b(TODO|FIXME)\b"), "An unfinished-work marker is present.", "Resolve or track this item before release."),
 ]
 
 
