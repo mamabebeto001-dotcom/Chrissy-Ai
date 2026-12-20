@@ -1,8 +1,11 @@
 from typing import Annotated
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+
 from app.api.deps import get_current_user
 from app.core.auth import create_access_token, hash_password, verify_password
 from app.db.database import get_db
@@ -23,7 +26,15 @@ def register(payload: RegisterRequest, db: Annotated[Session, Depends(get_db)]) 
         raise HTTPException(status_code=409, detail="An account with this email already exists")
     user = User(email=email, password_hash=hash_password(payload.password))
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError as exc:
+        # The unique database constraint is the final guard against concurrent registrations.
+        db.rollback()
+        raise HTTPException(
+            status_code=409,
+            detail="An account with this email already exists",
+        ) from exc
     db.refresh(user)
     return _issue_token(user)
 
