@@ -42,9 +42,7 @@ async def ingest_document(file: UploadFile = File(...), db: Session = Depends(ge
     db.add(document)
     db.commit()
     db.refresh(document)
-    response = _document_response(document)
-    response.model_extra = {"embedding_status": "unavailable" if embedding_error else ("indexed" if vectors else "not_configured")}
-    return response
+    return DocumentResponse(id=document.id, filename=document.filename, character_count=document.character_count, created_at=document.created_at, chunk_count=len(document.chunks), embedding_status="unavailable" if embedding_error else ("indexed" if vectors else "not_configured"))
 
 @router.get("/documents", response_model=list[DocumentResponse])
 def list_documents(db: Session = Depends(get_db), user: User = Depends(get_current_user)):
