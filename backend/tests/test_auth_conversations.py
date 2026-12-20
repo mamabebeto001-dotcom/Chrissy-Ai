@@ -41,6 +41,14 @@ def test_register_login_and_get_current_user():
     assert login.json()["token_type"] == "bearer"
 
 
+def test_duplicate_registration_returns_conflict():
+    payload = {"email": "duplicate@example.com", "password": "strong-pass-123"}
+    assert client.post("/api/v1/auth/register", json=payload).status_code == 201
+    duplicate = client.post("/api/v1/auth/register", json=payload)
+    assert duplicate.status_code == 409
+    assert duplicate.json()["detail"] == "An account with this email already exists"
+
+
 def test_conversations_are_private_to_their_owner():
     first = client.post("/api/v1/auth/register", json={"email": "first@example.com", "password": "strong-pass-123"}).json()
     second = client.post("/api/v1/auth/register", json={"email": "second@example.com", "password": "strong-pass-456"}).json()
@@ -109,6 +117,7 @@ def test_chat_uses_saved_conversation_history_and_enforces_owner(monkeypatch):
     )
     assert unauthenticated.status_code == 401
 
+
 def test_chat_rejects_client_supplied_system_prompt():
     response = client.post(
         "/api/v1/chat",
@@ -121,7 +130,6 @@ def test_chat_rejects_client_supplied_system_prompt():
     )
     assert response.status_code == 400
     assert "reserved for Chrissy AI" in response.json()["detail"]
-
 
 
 def test_chat_rejects_assistant_as_final_message():
@@ -155,10 +163,7 @@ def test_chat_normalizes_language_and_message_content():
     assert payload.messages[0].content == "Hello Chrissy"
 
 
-
 def test_chat_rejects_oversized_total_context():
-    from app.schemas.chat import ChatRequest
-
     messages = [
         {"role": "assistant", "content": "x" * 30_000},
         {"role": "assistant", "content": "x" * 30_000},
@@ -167,10 +172,10 @@ def test_chat_rejects_oversized_total_context():
     ]
     import pytest
     from pydantic import ValidationError
+    from app.schemas.chat import ChatRequest
 
     with pytest.raises(ValidationError, match="Conversation context exceeds"):
         ChatRequest(messages=messages)
-
 
 
 def test_conversation_title_is_generated_from_first_user_message():
@@ -235,7 +240,6 @@ def test_conversation_message_limit_is_enforced(monkeypatch):
     )
     assert first.status_code == 201
     assert second.status_code == 409
-
 
 
 def test_conversation_and_message_history_pagination():
