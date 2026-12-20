@@ -105,7 +105,7 @@ def main() -> int:
             self.items = []
             for row in rows:
                 prompt, answer = format_record(row)
-                prompt_ids = tokenizer(prompt, add_special_tokens=False, truncation=True, max_length=args.max_length)["input_ids"]
+                prompt_ids = tokenizer(prompt, add_special_tokens=False, truncation=True, max_length=args.max_length - 1)["input_ids"]
                 answer_ids = tokenizer(answer, add_special_tokens=False, truncation=True, max_length=max(1, args.max_length-len(prompt_ids)))["input_ids"]
                 ids = (prompt_ids + answer_ids)[:args.max_length]
                 labels = ([-100] * min(len(prompt_ids), len(ids))) + answer_ids
