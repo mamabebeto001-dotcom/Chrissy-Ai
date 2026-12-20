@@ -54,10 +54,10 @@ Set `VITE_API_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local` if the 
 - `POST /api/v1/knowledge/search` — search only the signed-in user's document chunks.
 - `DELETE /api/v1/knowledge/documents/{id}` — remove a document and its chunks.
 
-Send `Authorization: Bearer <access_token>` to protected endpoints. Conversation and knowledge-base access is scoped to the authenticated account. Original uploaded files are not retained; extracted text chunks and a content hash are stored for retrieval.
+Send `Authorization: Bearer <access_token>` to protected endpoints. Conversation and knowledge-base access is scoped to the authenticated account. Original uploaded files are not retained; extracted text chunks and a content hash are stored for retrieval. If local Ollama embeddings are available, chunks are embedded during ingestion and semantic search is enabled; otherwise the API safely falls back to lexical search.
 
 ## Private local AI
-The default is `PRIVATE_AI_MODE=true`; configure a local Ollama-compatible server using `AI_BASE_URL=http://127.0.0.1:11434/v1` and `AI_MODEL=llama3.2`. Start Ollama and run `ollama pull llama3.2`. Remote providers require explicitly setting `PRIVATE_AI_MODE=false`.
+The default is `PRIVATE_AI_MODE=true`; configure a local Ollama-compatible server using `AI_BASE_URL=http://127.0.0.1:11434/v1` and `AI_MODEL=llama3.2`. Start Ollama and run `ollama pull llama3.2`. For semantic document search also run `ollama pull nomic-embed-text`; configure `EMBEDDING_BASE_URL` and `EMBEDDING_MODEL`. Both chat and embedding traffic remain loopback-only while private mode is enabled. Remote providers require explicitly setting `PRIVATE_AI_MODE=false`.
 
 ## Datasets
 The `datasets/` directory contains a curated catalog, normalized JSONL schema, original Kinyarwanda seed examples, and a license-aware download/validation utility. Run `python scripts/dataset_manager.py list` to browse, or `python scripts/dataset_manager.py download gsm8k` to fetch one selected corpus. Third-party corpora are not bundled in Git. Review each current dataset card, license, attribution and split before use. See `datasets/README.md`.
