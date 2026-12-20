@@ -153,3 +153,20 @@ def test_chat_normalizes_language_and_message_content():
     )
     assert payload.language == "en"
     assert payload.messages[0].content == "Hello Chrissy"
+
+
+
+def test_chat_rejects_oversized_total_context():
+    from app.schemas.chat import ChatRequest
+
+    messages = [
+        {"role": "assistant", "content": "x" * 30_000},
+        {"role": "assistant", "content": "x" * 30_000},
+        {"role": "assistant", "content": "x" * 30_000},
+        {"role": "user", "content": "x" * 10_001},
+    ]
+    import pytest
+    from pydantic import ValidationError
+
+    with pytest.raises(ValidationError, match="Conversation context exceeds"):
+        ChatRequest(messages=messages)
