@@ -98,3 +98,8 @@ The software and training pipeline are in the repository. No verified large
 training corpus, completed GPU run or production-quality trained model is
 claimed yet. A capable assistant requires much more licensed data, compute,
 instruction training, safety work and independent evaluation.
+
+
+## Training runbook
+
+For the complete free-GPU foundation pretraining, instruction-tuning, held-out evaluation, dataset governance and checkpoint workflow, see [`docs/TRAINING_RUNBOOK.md`](docs/TRAINING_RUNBOOK.md). The repository includes the training code and Kaggle notebook; a real GPU run and reviewed training corpus are still required before Chrissy can answer from learned model weights.
