@@ -1,0 +1,94 @@
+#!/usr/bin/env python3
+"""Explicit Hugging Face dataset download and normalized JSONL validation."""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CATALOG = ROOT / "datasets" / "catalog.json"
+RAW = ROOT / "datasets" / "raw"
+REQUIRED = {"id", "source", "task", "language", "input", "target", "split"}
+SPLITS = {"train", "validation", "test", "demo"}
+
+
+def load_catalog():
+    return json.loads(CATALOG.read_text(encoding="utf-8"))
+
+
+def list_datasets():
+    for item in load_catalog()["datasets"]:
+        label = "review required" if item["license_review_required"] else "license recorded"
+        print(f'{item["key"]:18} {item["repo_id"]:42} {label}')
+
+
+def validate_jsonl(path):
+    seen, count = set(), 0
+    with Path(path).open(encoding="utf-8") as stream:
+        for number, line in enumerate(stream, 1):
+            if not line.strip():
+                continue
+            try:
+                row = json.loads(line)
+            except json.JSONDecodeError as exc:
+                raise ValueError(f"{path}:{number}: invalid JSON: {exc}") from exc
+            if not isinstance(row, dict) or REQUIRED - row.keys():
+                missing = REQUIRED - row.keys() if isinstance(row, dict) else REQUIRED
+                raise ValueError(f"{path}:{number}: missing fields {sorted(missing)}")
+            if not all(isinstance(row[k], str) for k in REQUIRED):
+                raise ValueError(f"{path}:{number}: required fields must be strings")
+            if row["split"] not in SPLITS:
+                raise ValueError(f"{path}:{number}: invalid split {row['split']}")
+            if row["id"] in seen:
+                raise ValueError(f"{path}:{number}: duplicate id {row['id']}")
+            seen.add(row["id"])
+            count += 1
+    print(f"Validated {count} records: {path}")
+    return count
+
+
+def download(key, allow_unreviewed):
+    items = {item["key"]: item for item in load_catalog()["datasets"]}
+    if key not in items:
+        raise ValueError(f"Unknown dataset {key!r}; run the list command.")
+    item = items[key]
+    if item["license_review_required"] and not allow_unreviewed:
+        raise PermissionError(
+            f"{key} needs manual license/terms review. After reviewing the current card, "
+            "rerun with --allow-unreviewed-license if you accept its conditions."
+        )
+    try:
+        from huggingface_hub import snapshot_download
+    except ImportError as exc:
+        raise RuntimeError("Install backend/requirements.txt first.") from exc
+    target = RAW / key
+    target.mkdir(parents=True, exist_ok=True)
+    snapshot_download(repo_id=item["repo_id"], repo_type="dataset", local_dir=str(target))
+    print(f"Downloaded {item['repo_id']} to {target}. Record revision and license before processing.")
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    commands = parser.add_subparsers(dest="command", required=True)
+    commands.add_parser("list")
+    fetch = commands.add_parser("download")
+    fetch.add_argument("key")
+    fetch.add_argument("--allow-unreviewed-license", action="store_true")
+    check = commands.add_parser("validate")
+    check.add_argument("path", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.command == "list":
+            list_datasets()
+        elif args.command == "download":
+            download(args.key, args.allow_unreviewed_license)
+        else:
+            validate_jsonl(args.path)
+        return 0
+    except (ValueError, PermissionError, RuntimeError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
