@@ -33,8 +33,27 @@ def load_model():
  config_path=model_dir/"config.json"; weights_path=model_dir/"model.pt"
  if not config_path.is_file() or not weights_path.is_file(): raise NativeModelUnavailable("Chrissy's proprietary model has not been trained yet.")
  cfg=json.loads(config_path.read_text(encoding="utf-8"))
- if cfg.get("pretrained_source") is not None or cfg.get("initialization")!="random_normal": raise NativeModelUnavailable("Checkpoint provenance violates native Chrissy policy.")
- model=_build_model(torch,cfg); model.load_state_dict(torch.load(weights_path,map_location="cpu",weights_only=True)); model.eval()
+ if (cfg.get("architecture")!="ChrissyGPT" or cfg.get("pretrained_source") is not None
+     or cfg.get("initialization")!="random_normal" or cfg.get("tokenizer")!="chrissy_utf8_byte_v1"
+     or cfg.get("vocab_size")!=258):
+  raise NativeModelUnavailable("Checkpoint metadata violates native ChrissyGPT policy.")
+ tokenizer_path=model_dir/"tokenizer.json"
+ if not tokenizer_path.is_file():
+  raise NativeModelUnavailable("Chrissy tokenizer metadata is missing.")
+ tokenizer_meta=json.loads(tokenizer_path.read_text(encoding="utf-8"))
+ if tokenizer_meta.get("type")!="chrissy_utf8_byte_v1" or tokenizer_meta.get("vocab_size")!=258:
+  raise NativeModelUnavailable("Checkpoint tokenizer is not the native Chrissy byte tokenizer.")
+ try:
+  if min(int(cfg[k]) for k in ("width","layers","heads","context"))<=0 or int(cfg["width"])%int(cfg["heads"]):
+   raise ValueError("invalid model dimensions")
+ except (KeyError,TypeError,ValueError) as exc:
+  raise NativeModelUnavailable("Checkpoint architecture configuration is invalid.") from exc
+ model=_build_model(torch,cfg)
+ try:
+  model.load_state_dict(torch.load(weights_path,map_location="cpu",weights_only=True),strict=True)
+ except Exception as exc:
+  raise NativeModelUnavailable("Chrissy checkpoint weights do not match its architecture.") from exc
+ model.eval()
  return model,ChrissyByteTokenizer(),cfg,torch
 def generate_native_reply(messages,max_new_tokens=180):
  model,tokenizer,cfg,torch=load_model()
