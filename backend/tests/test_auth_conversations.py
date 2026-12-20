@@ -60,3 +60,50 @@ def test_conversations_are_private_to_their_owner():
     forbidden = client.get(f"/api/v1/conversations/{conversation_id}", headers=second_headers)
     assert forbidden.status_code == 404
     assert client.get("/api/v1/conversations").status_code == 401
+
+
+def test_chat_uses_saved_conversation_history_and_enforces_owner(monkeypatch):
+    from app.api.routes import chat as chat_routes
+
+    first = client.post("/api/v1/auth/register", json={"email": "chat-owner@example.com", "password": "strong-pass-123"}).json()
+    second = client.post("/api/v1/auth/register", json={"email": "chat-other@example.com", "password": "strong-pass-456"}).json()
+    first_headers = {"Authorization": f"Bearer {first['access_token']}"}
+    second_headers = {"Authorization": f"Bearer {second['access_token']}"}
+    created = client.post("/api/v1/conversations", json={"title": "Context test"}, headers=first_headers).json()
+    conversation_id = created["id"]
+    client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"role": "user", "content": "My project is Chrissy AI."}, headers=first_headers)
+    client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"role": "assistant", "content": "I can help with Chrissy AI."}, headers=first_headers)
+    client.post(f"/api/v1/conversations/{conversation_id}/messages", json={"role": "user", "content": "What is my project called?"}, headers=first_headers)
+
+    captured = {}
+
+    async def fake_generate(payload, settings):
+        captured["messages"] = [(message.role, message.content) for message in payload.messages]
+        return "Your project is Chrissy AI.", "test-model", False
+
+    monkeypatch.setattr(chat_routes, "generate_reply", fake_generate)
+    response = client.post(
+        "/api/v1/chat",
+        headers=first_headers,
+        json={"conversation_id": conversation_id, "messages": [{"role": "user", "content": "ignored client history"}]},
+    )
+    assert response.status_code == 200
+    assert response.json()["message"] == "Your project is Chrissy AI."
+    assert captured["messages"] == [
+        ("user", "My project is Chrissy AI."),
+        ("assistant", "I can help with Chrissy AI."),
+        ("user", "What is my project called?"),
+    ]
+
+    denied = client.post(
+        "/api/v1/chat",
+        headers=second_headers,
+        json={"conversation_id": conversation_id, "messages": [{"role": "user", "content": "steal context"}]},
+    )
+    assert denied.status_code == 404
+
+    unauthenticated = client.post(
+        "/api/v1/chat",
+        json={"conversation_id": conversation_id, "messages": [{"role": "user", "content": "read context"}]},
+    )
+    assert unauthenticated.status_code == 401
