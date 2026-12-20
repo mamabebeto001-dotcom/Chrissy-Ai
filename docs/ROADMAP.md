@@ -21,7 +21,7 @@
 - Authenticated conversation create/list/read/delete and message storage endpoints.
 - Conversation endpoints scope every read and write to the authenticated account.
 
-## Knowledge base milestone delivered\n- Authenticated document ingestion for supported PDF, DOCX, XLSX and text formats (10 MiB request limit).\n- Extracted text is chunked and stored with a content hash; original uploaded binaries are not retained.\n- Per-user document listing, duplicate detection, deletion and lexical search; ownership isolation covered by API tests.\n- Current search is lexical, not embeddings/vector RAG; local embedding and pgvector integration remain next steps.\n\n## Next milestones
+## Knowledge base milestone delivered\n- Authenticated document ingestion for supported PDF, DOCX, XLSX and text formats (10 MiB request limit).\n- Extracted text is chunked and stored with a content hash; original uploaded binaries are not retained.\n- Per-user document listing, duplicate detection, deletion and lexical search; ownership isolation covered by API tests.\n- Added optional local Ollama embeddings (`/api/embed`), persisted vectors as portable JSON text, semantic ranking and lexical fallback. Embedding failures do not block document ingestion; semantic-only search returns a clear service error when the local model is unavailable.\n- pgvector indexing and automatic RAG context injection into chat remain next steps.\n\n## Next milestones
 1. Verify Alembic migrations and CI; add frontend build and end-to-end auth/chat tests.
 2. Refresh-token rotation, rate limits, audit events, password reset and account lifecycle.
 3. Harden file uploads with malware scanning, MIME/signature verification, archive-bomb defenses, quotas and optional private object storage.
