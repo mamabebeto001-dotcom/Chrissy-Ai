@@ -20,12 +20,18 @@ from chrissy_data import read_records
 class InstructionBlocks(Dataset):
     def __init__(self, rows, context):
         self.blocks=[]
+        if context < 2:
+            raise ValueError("Instruction context must be at least 2 tokens.")
         for row in rows:
             text=f"User ({row['language']}): {row['input']}\nChrissy: {row['target']}\n"
-            ids=encode(text)+[257]
+            # encode() already appends EOS; do not append a duplicate.
+            ids=encode(text)
             for start in range(0,len(ids)-1,context):
                 block=ids[start:start+context+1]
                 if len(block)>1:
+                    # Fixed-length blocks keep DataLoader batching safe. PAD is
+                    # masked in the loss below, so padding never becomes a target.
+                    block=block+[256]*(context+1-len(block))
                     self.blocks.append(torch.tensor(block,dtype=torch.long))
         if not self.blocks: raise ValueError("Instruction dataset is too small to create token blocks.")
     def __len__(self): return len(self.blocks)
@@ -95,7 +101,7 @@ def main():
         model.eval(); total=count=0
         for x,y in valid:
             x,y=x.to(device),y.to(device)
-            loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB_SIZE),y.reshape(-1))
+            loss=nn.functional.cross_entropy(model(x).reshape(-1,VOCAB_SIZE),y.reshape(-1),ignore_index=256)
             total+=loss.item()*y.numel(); count+=y.numel()
         model.train()
         return total/max(count,1)
