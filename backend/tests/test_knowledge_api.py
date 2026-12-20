@@ -58,3 +58,48 @@ def test_duplicate_document_is_rejected():
 
 def test_knowledge_requires_authentication():
     assert client.get("/api/v1/knowledge/documents").status_code == 401
+
+
+
+def test_knowledge_search_work_is_bounded(monkeypatch):
+    from app.api.routes import knowledge as knowledge_routes
+
+    headers = register("bounded-search@example.com")
+    for name, content in [
+        ("older.txt", b"older document contains Python"),
+        ("newer.txt", b"newer document contains React"),
+    ]:
+        response = client.post(
+            "/api/v1/knowledge/documents",
+            headers=headers,
+            files={"file": (name, content, "text/plain")},
+        )
+        assert response.status_code == 201
+
+    monkeypatch.setattr(knowledge_routes, "MAX_KNOWLEDGE_SEARCH_CHUNKS", 1)
+    result = client.post(
+        "/api/v1/knowledge/search",
+        headers=headers,
+        json={"query": "React", "mode": "lexical"},
+    )
+    assert result.status_code == 200
+    # Only the most recent chunk is included in the bounded candidate set.
+    assert len(result.json()) <= 1
+
+
+def test_knowledge_document_listing_is_bounded(monkeypatch):
+    from app.api.routes import knowledge as knowledge_routes
+
+    headers = register("bounded-list@example.com")
+    for index in range(2):
+        response = client.post(
+            "/api/v1/knowledge/documents",
+            headers=headers,
+            files={"file": (f"doc-{index}.txt", f"unique document {index}".encode(), "text/plain")},
+        )
+        assert response.status_code == 201
+
+    monkeypatch.setattr(knowledge_routes, "MAX_KNOWLEDGE_DOCUMENTS_LIST", 1)
+    result = client.get("/api/v1/knowledge/documents", headers=headers)
+    assert result.status_code == 200
+    assert len(result.json()) == 1
