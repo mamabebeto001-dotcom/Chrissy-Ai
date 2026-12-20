@@ -170,3 +170,68 @@ def test_chat_rejects_oversized_total_context():
 
     with pytest.raises(ValidationError, match="Conversation context exceeds"):
         ChatRequest(messages=messages)
+
+
+
+def test_conversation_title_is_generated_from_first_user_message():
+    account = client.post("/api/v1/auth/register", json={"email": "title@example.com", "password": "strong-pass-123"}).json()
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    created = client.post("/api/v1/conversations", json={"title": "New conversation"}, headers=headers)
+    conversation_id = created.json()["id"]
+
+    response = client.post(
+        f"/api/v1/conversations/{conversation_id}/messages",
+        headers=headers,
+        json={"role": "user", "content": "  Build a secure agriculture platform  "},
+    )
+    assert response.status_code == 201
+    detail = client.get(f"/api/v1/conversations/{conversation_id}", headers=headers)
+    assert detail.json()["title"] == "Build a secure agriculture platform"
+    assert detail.json()["messages"][0]["content"] == "Build a secure agriculture platform"
+
+
+def test_custom_conversation_title_is_preserved():
+    account = client.post("/api/v1/auth/register", json={"email": "custom-title@example.com", "password": "strong-pass-123"}).json()
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    created = client.post("/api/v1/conversations", json={"title": "  My own title  "}, headers=headers)
+    conversation_id = created.json()["id"]
+    client.post(
+        f"/api/v1/conversations/{conversation_id}/messages",
+        headers=headers,
+        json={"role": "user", "content": "First message"},
+    )
+    detail = client.get(f"/api/v1/conversations/{conversation_id}", headers=headers)
+    assert detail.json()["title"] == "My own title"
+
+
+def test_conversation_rejects_blank_title_and_message():
+    account = client.post("/api/v1/auth/register", json={"email": "blank@example.com", "password": "strong-pass-123"}).json()
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    assert client.post("/api/v1/conversations", json={"title": "   "}, headers=headers).status_code == 422
+    created = client.post("/api/v1/conversations", json={}, headers=headers).json()
+    assert client.post(
+        f"/api/v1/conversations/{created['id']}/messages",
+        headers=headers,
+        json={"role": "user", "content": "   "},
+    ).status_code == 422
+
+
+def test_conversation_message_limit_is_enforced(monkeypatch):
+    from app.api.routes import conversations as conversation_routes
+
+    account = client.post("/api/v1/auth/register", json={"email": "limit@example.com", "password": "strong-pass-123"}).json()
+    headers = {"Authorization": f"Bearer {account['access_token']}"}
+    created = client.post("/api/v1/conversations", json={}, headers=headers).json()
+    monkeypatch.setattr(conversation_routes, "MAX_STORED_MESSAGES_PER_CONVERSATION", 1)
+    first = client.post(
+        f"/api/v1/conversations/{created['id']}/messages",
+        headers=headers,
+        json={"role": "user", "content": "First"},
+    )
+    second = client.post(
+        f"/api/v1/conversations/{created['id']}/messages",
+        headers=headers,
+        json={"role": "assistant", "content": "Second"},
+    )
+    assert first.status_code == 201
+    assert second.status_code == 409
