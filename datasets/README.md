@@ -9,13 +9,15 @@ initialization. It is not a pretrained-model adapter workflow.
 - `manifests/`: provenance, revision, license, checksum, language and split records.
 
 ## Data stages
-1. **Pretraining:** large, deduplicated, legally usable raw text with provenance.
-2. **Instruction:** reviewed prompt/response pairs for assistant behavior, safety and tools.
+1. **Foundation pretraining:** large, deduplicated, legally usable raw text with provenance.
+2. **Instruction training:** reviewed prompt/response pairs for assistant behavior, safety and tools.
 3. **Validation/test:** held-out data never mixed into training.
 4. **Retrieval:** private files/reference docs; retrieval does not train model weights.
 
-The five Kinyarwanda seed examples are tagged `demo` and deliberately excluded
-from training. They are not enough to create a useful model. Do not relabel them
-to bypass the split guard. Audit licenses, PII, duplicates, quality and language
-balance before any GPU job. The current trainer consumes normalized input/target
-rows as UTF-8 byte sequences.
+The current `train_from_scratch.py` consumes normalized prompt/response rows
+and therefore implements a first supervised next-token training stage from
+random initialization. It is not a full large-corpus foundation pretraining
+pipeline. The five Kinyarwanda seed examples are tagged `demo` and excluded
+from training. They are not enough to create a useful model. Do not relabel
+them to bypass the split guard. Audit licenses, PII, duplicates, quality and
+language balance before any GPU job.
