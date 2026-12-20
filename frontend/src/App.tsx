@@ -5,7 +5,7 @@ type Message = { role: "user" | "assistant"; content: string };
 type User = { id: string; email: string };
 type AuthResult = { access_token: string; user: User };
 type Conversation = { id: string; title: string };
-type ModelStatus = { private_mode: boolean; configured: boolean; reachable: boolean; model: string | null; message: string };
+type ModelStatus = { private_mode: boolean; configured: boolean; reachable: boolean; trained?: boolean; runtime?: string; model: string | null; message: string };
 const API = (import.meta.env.VITE_API_URL as string | undefined) ?? "http://127.0.0.1:8000/api/v1";
 const STORAGE_KEY = "chrissy-ai-conversation-v1";
 const TOKEN_KEY = "chrissy-ai-access-token";
@@ -189,7 +189,7 @@ export default function App() {
       </div>
     </aside>
     <section className="main">
-      <header><span className="status-dot" /> Chrissy AI <span className="model-tag">{modelStatus?.private_mode ? "Private AI" : "AI workspace"}</span><span className="model-health">{modelStatus?.reachable ? `● ${modelStatus.model}` : modelStatus?.configured ? "Model offline" : "Local model not configured"}</span><button className="header-account" onClick={() => {setAuthMode("login");setAuthOpen(true);}}>{user ? <><UserRound size={15}/> Account</> : "Sign in / Create account"}</button></header>
+      <header><span className="status-dot" /> Chrissy AI <span className="model-tag">{modelStatus?.private_mode ? "Private AI" : "AI workspace"}</span><span className="model-health" title={modelStatus?.message || "Checking native ChrissyGPT status"}>{modelStatus?.trained ? `● ${modelStatus.model}` : "ChrissyGPT not trained"}</span><button className="header-account" onClick={() => {setAuthMode("login");setAuthOpen(true);}}>{user ? <><UserRound size={15}/> Account</> : "Sign in / Create account"}</button></header>
       <div className="conversation">
         {!messages.length ? <div className="welcome"><div className="hero-icon"><Bot size={34} /></div><p className="eyebrow">YOUR INTELLIGENT WORKSPACE</p><h1>Muraho. I’m <span>Chrissy.</span></h1><p className="subhead">Think, create, learn, and build — all in one place.</p><div className="suggestions">
           <button onClick={() => setInput("Help me build a full-stack application.")}>Build a full-stack project</button><button onClick={() => setInput("Explain this topic in Kinyarwanda and English.")}>Learn in my language</button><button onClick={() => setInput("Help me plan and organize my work.")}>Plan a project</button>
