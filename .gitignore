@@ -13,3 +13,11 @@ coverage/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Downloaded corpora and model weights stay outside Git.
+datasets/raw/
+datasets/processed/
+datasets/cache/
+models/weights/
+*.safetensors
+*.gguf
