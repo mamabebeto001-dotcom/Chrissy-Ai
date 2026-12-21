@@ -75,7 +75,7 @@ def validate_jsonl(path):
     return count
 
 
-def download(key, allow_unreviewed, revision="main")
+def download(key, allow_unreviewed, revision="main"):
     items = {item["key"]: item for item in load_catalog()["datasets"]}
     if key not in items:
         raise ValueError(f"Unknown dataset {key!r}; run the list command.")
