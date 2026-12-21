@@ -60,3 +60,9 @@ After inspecting the evaluation report, install the checkpoint into the configur
 - Keep model weights and raw corpora outside Git. Use private Hugging Face storage for checkpoints if needed.
 - Record dataset revision, license, attribution, split, hashes and processing steps.
 - Do not upload personal data, secrets, private documents or unlicensed text.
+
+
+## Checkpoint and compute safety
+All supported foundation-training entry points enforce the same bounded model dimensions and a 100-million estimated-parameter ceiling before allocating the network. Instruction tuning and evaluation also validate the native architecture, random-initialization lineage, tokenizer metadata and checkpoint file sizes. These checks protect the local machine or free GPU session from malformed or unexpectedly large checkpoint configurations; they do not establish model quality.
+
+Evaluation uses a held-out text file and scores each UTF-8 byte plus one EOS token exactly once. Padding is excluded from the loss. Keep the test corpus separate from both foundation pretraining and instruction-tuning data.
