@@ -4,7 +4,7 @@
 - A proprietary byte-level Transformer architecture in `ai-engine/chrissy_model.py`.
 - Foundation pretraining from random initialization: `scripts/pretrain_from_scratch.py`.
 - A separate supervised instruction-tuning stage that accepts only verified ChrissyGPT foundation weights: `scripts/instruction_tune.py`.
-- Dataset metadata, license-review gates and JSONL validation: `datasets/catalog.json`, `scripts/dataset_manager.py`.
+- Dataset metadata, license-review gates, immutable-revision downloads, provenance manifests and JSONL validation: `datasets/catalog.json`, `scripts/dataset_manager.py`.
 - A Kaggle free-GPU pilot notebook: `notebooks/chrissy_free_gpu_pretraining.ipynb`.
 - Checkpoint metadata validation in the API runtime.
 
@@ -69,6 +69,6 @@ Evaluation uses a held-out text file and scores each UTF-8 byte plus one EOS tok
 
 ## Reproducible Hugging Face Job (optional)
 
-`scripts/hf_job_train.py` pins the dataset to its resolved Hub commit and records the Chrissy-Ai source commit, dataset revision, input-file SHA-256 hashes and hyperparameters in `training_provenance.json`. For repeatable runs, pass an immutable dataset commit with `--dataset-revision <commit-sha>`; the resolved revision is recorded even when a branch name is supplied.
+`scripts/hf_job_train.py` pins the dataset to its resolved Hub commit and records the Chrissy-Ai source commit, dataset revision, input-file SHA-256 hashes and hyperparameters in `training_provenance.json`. For repeatable runs, pass an immutable dataset commit with `--dataset-revision <commit-sha>`; the resolved revision is recorded even when a branch name is supplied. The dataset manager also resolves download branches/tags to an immutable Hub commit and writes `datasets/raw/<key>/download_provenance.json` with the revision and catalog license-review state.
 
 **Cost warning:** the Hugging Face Job configuration requests an `a10g-small` GPU. Do not assume this is free; hosted GPU Jobs may incur charges. With a zero budget, use an actually available free Kaggle GPU session as the primary path and do not submit a paid Job. Always check the provider's current pricing and quota before launching.
