@@ -20,12 +20,14 @@ class TextWindows(Dataset):
         self.ids = torch.tensor(encode(text) + [257], dtype=torch.long)
         self.context = context
     def __len__(self):
-        return max(1, (len(self.ids) - 1) // self.context)
+        # Ceiling division ensures every held-out token is scored exactly once.
+        return (len(self.ids) - 1 + self.context - 1) // self.context
     def __getitem__(self, index):
         start = index * self.context
-        block = self.ids[start:start + self.context + 1]
+        block = self.ids[start:start + self.context + 1].tolist()
         if len(block) < self.context + 1:
-            block = self.ids[-(self.context + 1):]
+            block.extend([256] * (self.context + 1 - len(block)))
+        block = torch.tensor(block, dtype=torch.long)
         return block[:-1], block[1:]
 
 def main():
@@ -49,8 +51,12 @@ def main():
     with torch.inference_mode():
         for x, y in loader:
             x, y = x.to(device), y.to(device)
-            loss = torch.nn.functional.cross_entropy(model(x).reshape(-1, VOCAB_SIZE), y.reshape(-1), reduction="sum")
-            total += float(loss); tokens += y.numel(); batches += 1
+            loss = torch.nn.functional.cross_entropy(
+                model(x).reshape(-1, VOCAB_SIZE), y.reshape(-1),
+                reduction="sum", ignore_index=256
+            )
+            valid_tokens = int((y != 256).sum().item())
+            total += float(loss); tokens += valid_tokens; batches += 1
             if args.max_batches and batches >= args.max_batches:
                 break
         ids = torch.tensor([encode(args.sample_prompt)], dtype=torch.long, device=device)
