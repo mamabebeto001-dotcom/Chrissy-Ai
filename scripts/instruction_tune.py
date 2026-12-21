@@ -24,8 +24,9 @@ class InstructionBlocks(Dataset):
             raise ValueError("Instruction context must be at least 2 tokens.")
         for row in rows:
             text=f"User ({row['language']}): {row['input']}\nChrissy: {row['target']}\n"
-            # encode() already appends EOS; do not append a duplicate.
-            ids=encode(text)
+            # The shared byte encoder returns raw UTF-8 bytes; append one EOS
+            # explicitly so each instruction example has a clear boundary.
+            ids=encode(text)+[257]
             for start in range(0,len(ids)-1,context):
                 block=ids[start:start+context+1]
                 if len(block)>1:
