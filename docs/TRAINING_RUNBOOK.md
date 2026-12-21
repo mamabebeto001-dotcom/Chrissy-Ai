@@ -20,6 +20,10 @@ The repository does not yet contain a trained checkpoint or a sufficiently large
 6. Run the notebook from top to bottom. It creates a held-out validation split, trains from random initialization, saves the native checkpoint and provenance, then uploads the checkpoint privately.
 7. Review training and validation loss. A falling training loss with worsening validation loss indicates overfitting.
 
+## Dataset download policy
+
+List catalog entries with `python scripts/dataset_manager.py list`. Downloads default to `--purpose training` and are blocked for datasets marked evaluation-only. Use `--purpose evaluation` only when preparing a held-out evaluation set. Datasets marked for manual license review require checking the current provider terms and an explicit `--allow-unreviewed-license` acknowledgement; this flag does not override an evaluation-only training restriction. Downloads resolve branches/tags to immutable Hub commits and save a provenance manifest alongside the raw files.
+
 ## Local foundation training
 Install the dedicated training requirements:
 ```bash
