@@ -9,6 +9,29 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT/"ai-engine"))
 from chrissy_model import ChrissyGPT,encode,VOCAB_SIZE
 
+MAX_MODEL_PARAMETERS=100_000_000
+
+def validate_training_config(context,width,layers,heads,learning_rate,epochs,batch_size):
+    limits={"context":4096,"width":1024,"layers":24,"heads":16}
+    values={"context":context,"width":width,"layers":layers,"heads":heads}
+    for key,maximum in limits.items():
+        value=values[key]
+        minimum=32 if key=="context" else 1
+        if isinstance(value,bool) or not isinstance(value,int) or value<minimum or value>maximum:
+            raise ValueError(f"{key} must be an integer between {minimum} and {maximum}")
+    if width%heads:
+        raise ValueError("width must be divisible by heads")
+    if not isinstance(learning_rate,(int,float)) or not math.isfinite(learning_rate) or learning_rate<=0:
+        raise ValueError("learning_rate must be finite and positive")
+    if isinstance(epochs,bool) or not isinstance(epochs,int) or epochs<1:
+        raise ValueError("epochs must be a positive integer")
+    if isinstance(batch_size,bool) or not isinstance(batch_size,int) or batch_size<1:
+        raise ValueError("batch_size must be a positive integer")
+    estimated=12*layers*width*width+2*width*VOCAB_SIZE+context*width
+    if estimated>MAX_MODEL_PARAMETERS:
+        raise ValueError("model exceeds the 100M parameter runtime safety budget")
+    return estimated
+
 class Windows(Dataset):
     def __init__(self,paths,context):
         pieces=[]
@@ -35,8 +58,10 @@ def main():
     p.add_argument("--layers",type=int,default=4); p.add_argument("--heads",type=int,default=4)
     p.add_argument("--learning-rate",type=float,default=3e-4); p.add_argument("--seed",type=int,default=42)
     a=p.parse_args()
-    if min(a.epochs,a.batch_size,a.context,a.width,a.layers,a.heads)<=0 or a.width%a.heads: p.error("Invalid model/training dimensions")
-    if not math.isfinite(a.learning_rate) or a.learning_rate <= 0: p.error("--learning-rate must be a finite positive number")
+    try:
+        validate_training_config(a.context,a.width,a.layers,a.heads,a.learning_rate,a.epochs,a.batch_size)
+    except ValueError as exc:
+        p.error(str(exc))
     random.seed(a.seed); torch.manual_seed(a.seed)
     device=torch.device("cuda" if torch.cuda.is_available() else "cpu")
     train=DataLoader(Windows(a.train,a.context),batch_size=a.batch_size,shuffle=True,drop_last=True)
