@@ -33,6 +33,23 @@ Set `VITE_API_URL=http://127.0.0.1:8000/api/v1` in `frontend/.env.local`
 when the API is hosted elsewhere. Replace the development JWT secret before
 using accounts outside local development.
 
+## Windows quick start
+
+Requirements: Python 3.11+ and Node.js 20+ (with npm), both available on PATH.
+After downloading/cloning this repository, double-click `start_chrissy_windows.bat`.
+It creates the Python virtual environment, installs dependencies, creates local
+environment files, applies database migrations, installs frontend packages, and
+opens the API and web app in separate terminal windows.
+
+- Web app: http://127.0.0.1:5173
+- API health: http://127.0.0.1:8000/health
+- Interactive API docs: http://127.0.0.1:8000/docs
+
+Keep both terminal windows open while using Chrissy AI. The first setup needs
+an internet connection to install Python and Node packages. The launcher does
+not train the language model; the app reports the model as not trained until a
+valid native ChrissyGPT checkpoint is installed.
+
 ## Chrissy's own model
 - Decoder-only Transformer with a Chrissy-owned UTF-8 byte tokenizer.
 - Random initialization; no Qwen, Llama, DeepSeek, GPT or other pretrained
