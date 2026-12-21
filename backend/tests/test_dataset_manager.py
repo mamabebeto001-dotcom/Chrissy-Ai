@@ -31,7 +31,7 @@ def test_validation_rejects_train_validation_leakage(tmp_path):
         {"id": "b", "source": "test", "task": "chat", "language": "en",
          "input": " same   PROMPT ", "target": "same answer", "split": "validation"},
     ]
-    path.write_text("".join(json.dumps(row) + "\\n" for row in rows), encoding="utf-8")
+    path.write_text("".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8")
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts/dataset_manager.py"), "validate", str(path)],
         capture_output=True, text=True,
@@ -44,7 +44,7 @@ def test_validation_rejects_oversized_jsonl_line(tmp_path):
     path = tmp_path / "oversized.jsonl"
     row = {"id": "a", "source": "test", "task": "chat", "language": "en",
            "input": "x" * 1_000_000, "target": "answer", "split": "train"}
-    path.write_text(json.dumps(row) + "\\n", encoding="utf-8")
+    path.write_text(json.dumps(row) + "\n", encoding="utf-8")
     result = subprocess.run(
         [sys.executable, str(ROOT / "scripts/dataset_manager.py"), "validate", str(path)],
         capture_output=True, text=True,
