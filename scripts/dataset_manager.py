@@ -75,7 +75,7 @@ def validate_jsonl(path):
     return count
 
 
-def download(key, allow_unreviewed):
+def download(key, allow_unreviewed, revision="main")
     items = {item["key"]: item for item in load_catalog()["datasets"]}
     if key not in items:
         raise ValueError(f"Unknown dataset {key!r}; run the list command.")
@@ -86,13 +86,39 @@ def download(key, allow_unreviewed):
             "rerun with --allow-unreviewed-license if you accept its conditions."
         )
     try:
-        from huggingface_hub import snapshot_download
+        from huggingface_hub import HfApi, snapshot_download
     except ImportError as exc:
         raise RuntimeError("Install backend/requirements.txt first.") from exc
+
+    # Resolve mutable tags/branches once, then download the immutable commit.
+    info = HfApi().dataset_info(item["repo_id"], revision=revision)
+    resolved_revision = getattr(info, "sha", None)
+    if not isinstance(resolved_revision, str) or not resolved_revision.strip():
+        raise RuntimeError("Hugging Face did not return an immutable dataset revision.")
+
     target = RAW / key
     target.mkdir(parents=True, exist_ok=True)
-    snapshot_download(repo_id=item["repo_id"], repo_type="dataset", local_dir=str(target))
-    print(f"Downloaded {item['repo_id']} to {target}. Record revision and license before processing.")
+    snapshot_download(
+        repo_id=item["repo_id"], repo_type="dataset",
+        revision=resolved_revision, local_dir=str(target),
+    )
+    provenance = {
+        "dataset_key": key,
+        "repository": item["repo_id"],
+        "requested_revision": revision,
+        "resolved_revision": resolved_revision,
+        "license_declared_in_catalog": item["license"],
+        "license_review_required": item["license_review_required"],
+        "training_allowed_in_catalog": item["training_allowed"],
+    }
+    (target / "download_provenance.json").write_text(
+        json.dumps(provenance, indent=2, sort_keys=True) + "\n",
+        encoding="utf-8",
+    )
+    print(
+        f"Downloaded {item['repo_id']} at {resolved_revision} to {target}. "
+        "Review the current dataset card and license before training."
+    )
 
 
 def main():
@@ -101,6 +127,7 @@ def main():
     commands.add_parser("list")
     fetch = commands.add_parser("download")
     fetch.add_argument("key")
+    fetch.add_argument("--revision", default="main", help="Dataset branch, tag or commit to resolve")
     fetch.add_argument("--allow-unreviewed-license", action="store_true")
     check = commands.add_parser("validate")
     check.add_argument("path", type=Path)
@@ -109,7 +136,7 @@ def main():
         if args.command == "list":
             list_datasets()
         elif args.command == "download":
-            download(args.key, args.allow_unreviewed_license)
+            download(args.key, args.allow_unreviewed_license, args.revision)
         else:
             validate_jsonl(args.path)
         return 0
