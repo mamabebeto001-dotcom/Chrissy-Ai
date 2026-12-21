@@ -30,7 +30,7 @@ def main():
   train=hf_hub_download(repo_id=a.dataset_repo,repo_type="dataset",filename=a.train_file,local_dir=str(data),token=token)
   val=hf_hub_download(repo_id=a.dataset_repo,repo_type="dataset",filename=a.validation_file,local_dir=str(data),token=token)
   out=root/"chrissy-model"
-  cmd=[sys.executable,str(source/"scripts"/"train_from_scratch.py"),"--data",train,"--data",val,"--output",str(out),"--epochs",str(a.epochs),"--context",str(a.context),"--width",str(a.width),"--layers",str(a.layers),"--heads",str(a.heads),"--batch-size",str(a.batch_size)]
+  cmd=[sys.executable,str(source/"scripts"/"pretrain_from_scratch.py"),"--train",train,"--validation",val,"--output",str(out),"--epochs",str(a.epochs),"--context",str(a.context),"--width",str(a.width),"--layers",str(a.layers),"--heads",str(a.heads),"--batch-size",str(a.batch_size)]
   subprocess.run(cmd,cwd=source,check=True)
   api=HfApi(token=token); api.create_repo(repo_id=a.model_repo,repo_type="model",private=a.private,exist_ok=True)
   api.upload_folder(repo_id=a.model_repo,repo_type="model",folder_path=str(out),commit_message="Publish original ChrissyGPT weights, tokenizer and training manifest")
