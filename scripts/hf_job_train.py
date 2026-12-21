@@ -14,8 +14,8 @@ from huggingface_hub import HfApi,hf_hub_download
 
 def main():
  p=argparse.ArgumentParser()
- p.add_argument("--dataset-repo",required=True); p.add_argument("--train-file",default="train.jsonl")
- p.add_argument("--validation-file",default="validation.jsonl"); p.add_argument("--model-repo",required=True)
+ p.add_argument("--dataset-repo",required=True); p.add_argument("--train-file",default="train.txt")
+ p.add_argument("--validation-file",default="validation.txt"); p.add_argument("--model-repo",required=True)
  p.add_argument("--revision",default="main"); p.add_argument("--epochs",type=int,default=3)
  p.add_argument("--context",type=int,default=256); p.add_argument("--width",type=int,default=256)
  p.add_argument("--layers",type=int,default=4); p.add_argument("--heads",type=int,default=4)
