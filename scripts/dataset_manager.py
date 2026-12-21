@@ -10,6 +10,9 @@ CATALOG = ROOT / "datasets" / "catalog.json"
 RAW = ROOT / "datasets" / "raw"
 REQUIRED = {"id", "source", "task", "language", "input", "target", "split"}
 SPLITS = {"train", "validation", "test", "demo"}
+MAX_JSONL_LINE_BYTES = 1_000_000
+MAX_FIELD_CHARACTERS = 100_000
+MAX_RECORDS = 1_000_000
 
 
 def load_catalog():
@@ -23,11 +26,13 @@ def list_datasets():
 
 
 def validate_jsonl(path):
-    seen, count = set(), 0
+    seen, fingerprints, count = set(), {}, 0
     with Path(path).open(encoding="utf-8") as stream:
         for number, line in enumerate(stream, 1):
             if not line.strip():
                 continue
+            if len(line.encode("utf-8")) > MAX_JSONL_LINE_BYTES:
+                raise ValueError(f"{path}:{number}: JSONL row exceeds size limit")
             try:
                 row = json.loads(line)
             except json.JSONDecodeError as exc:
@@ -35,14 +40,27 @@ def validate_jsonl(path):
             if not isinstance(row, dict) or REQUIRED - row.keys():
                 missing = REQUIRED - row.keys() if isinstance(row, dict) else REQUIRED
                 raise ValueError(f"{path}:{number}: missing fields {sorted(missing)}")
-            if not all(isinstance(row[k], str) for k in REQUIRED):
-                raise ValueError(f"{path}:{number}: required fields must be strings")
+            if not all(isinstance(row[k], str) and row[k].strip() for k in REQUIRED):
+                raise ValueError(f"{path}:{number}: required fields must be non-empty strings")
+            if any(len(row[k]) > MAX_FIELD_CHARACTERS for k in REQUIRED):
+                raise ValueError(f"{path}:{number}: field exceeds character limit")
             if row["split"] not in SPLITS:
                 raise ValueError(f"{path}:{number}: invalid split {row['split']}")
             if row["id"] in seen:
                 raise ValueError(f"{path}:{number}: duplicate id {row['id']}")
             seen.add(row["id"])
+            if row["split"] in {"train", "validation"}:
+                fingerprint = (
+                    " ".join(row["input"].casefold().split()),
+                    " ".join(row["target"].casefold().split()),
+                )
+                previous = fingerprints.get(fingerprint)
+                if previous and previous != row["split"]:
+                    raise ValueError(f"{path}:{number}: train/validation content leakage")
+                fingerprints[fingerprint] = row["split"]
             count += 1
+            if count > MAX_RECORDS:
+                raise ValueError(f"{path}: dataset exceeds {MAX_RECORDS} records")
     print(f"Validated {count} records: {path}")
     return count
 
