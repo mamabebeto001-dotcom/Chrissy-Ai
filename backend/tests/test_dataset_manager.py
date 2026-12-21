@@ -86,3 +86,35 @@ def test_download_pins_revision_and_writes_provenance(tmp_path, monkeypatch):
     )
     assert manifest["resolved_revision"] == "abc123immutable"
     assert manifest["repository"] == "openai/gsm8k"
+
+
+
+def _load_dataset_manager():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location(
+        "dataset_manager_policy_test", ROOT / "scripts" / "dataset_manager.py"
+    )
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_training_download_blocks_evaluation_only_dataset():
+    import pytest
+    module = _load_dataset_manager()
+    with pytest.raises(PermissionError, match="evaluation-only"):
+        module.download("mbpp", allow_unreviewed=True, purpose="training")
+
+
+def test_download_requires_explicit_license_review_override():
+    import pytest
+    module = _load_dataset_manager()
+    with pytest.raises(PermissionError, match="manual license/terms review"):
+        module.download("kinyarwanda_monolingual", allow_unreviewed=False)
+
+
+def test_download_rejects_unknown_purpose():
+    import pytest
+    module = _load_dataset_manager()
+    with pytest.raises(ValueError, match="purpose must be"):
+        module.download("gsm8k", allow_unreviewed=False, purpose="production")
