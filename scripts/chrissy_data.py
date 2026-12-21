@@ -6,6 +6,18 @@ from pathlib import Path
 
 FIELDS = {"id", "source", "task", "language", "input", "target", "split"}
 MAX_JSONL_LINE_BYTES = 1_000_000
+
+
+def bounded_lines(stream, path):
+    line_no = 0
+    while True:
+        line = stream.readline(MAX_JSONL_LINE_BYTES + 1)
+        if not line:
+            return
+        line_no += 1
+        if len(line) > MAX_JSONL_LINE_BYTES or len(line.encode("utf-8")) > MAX_JSONL_LINE_BYTES:
+            raise ValueError(f"{path}:{line_no}: JSONL row exceeds size limit")
+        yield line_no, line
 MAX_RECORDS = 1_000_000
 MAX_FIELD_CHARACTERS = 100_000
 
@@ -17,7 +29,7 @@ def read_records(paths):
 
     for path in paths:
         with Path(path).open(encoding="utf-8") as stream:
-            for line_no, line in enumerate(stream, 1):
+            for line_no, line in bounded_lines(stream, path):
                 if not line.strip():
                     continue
                 if len(line.encode("utf-8")) > MAX_JSONL_LINE_BYTES:
