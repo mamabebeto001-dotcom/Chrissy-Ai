@@ -66,3 +66,9 @@ After inspecting the evaluation report, install the checkpoint into the configur
 All supported foundation-training entry points enforce the same bounded model dimensions and a 100-million estimated-parameter ceiling before allocating the network. Instruction tuning and evaluation also validate the native architecture, random-initialization lineage, tokenizer metadata and checkpoint file sizes. These checks protect the local machine or free GPU session from malformed or unexpectedly large checkpoint configurations; they do not establish model quality.
 
 Evaluation uses a held-out text file and scores each UTF-8 byte plus one EOS token exactly once. Padding is excluded from the loss. Keep the test corpus separate from both foundation pretraining and instruction-tuning data.
+
+## Reproducible Hugging Face Job (optional)
+
+`scripts/hf_job_train.py` pins the dataset to its resolved Hub commit and records the Chrissy-Ai source commit, dataset revision, input-file SHA-256 hashes and hyperparameters in `training_provenance.json`. For repeatable runs, pass an immutable dataset commit with `--dataset-revision <commit-sha>`; the resolved revision is recorded even when a branch name is supplied.
+
+**Cost warning:** the Hugging Face Job configuration requests an `a10g-small` GPU. Do not assume this is free; hosted GPU Jobs may incur charges. With a zero budget, use an actually available free Kaggle GPU session as the primary path and do not submit a paid Job. Always check the provider's current pricing and quota before launching.
