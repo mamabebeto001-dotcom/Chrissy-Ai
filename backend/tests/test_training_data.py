@@ -7,7 +7,7 @@ def row(identifier,split):
  return {"id":identifier,"source":"test","task":"chat","language":"rw","input":"Ikibazo","target":"Igisubizo","split":split}
 def write(path,rows): path.write_text("".join(json.dumps(x)+"\n" for x in rows),encoding="utf-8")
 def test_demo_records_are_excluded(tmp_path):
- p=tmp_path/"data.jsonl"; write(p,[row("demo","demo"),row("tr","train"),row("va","validation")])
+ p=tmp_path/"data.jsonl"; write(p,[row("demo","demo"),row("tr","train"),{**row("va","validation"),"input":"Ikindi kibazo","target":"Ikindi gisubizo"}])
  train,val=MODULE.read_records([p]); assert [x["id"] for x in train]==["tr"]; assert [x["id"] for x in val]==["va"]
 def test_requires_train_and_validation(tmp_path):
  p=tmp_path/"data.jsonl"; write(p,[row("demo","demo")])
