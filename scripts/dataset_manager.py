@@ -75,11 +75,17 @@ def validate_jsonl(path):
     return count
 
 
-def download(key, allow_unreviewed, revision="main"):
+def download(key, allow_unreviewed, revision="main", purpose="training"):
     items = {item["key"]: item for item in load_catalog()["datasets"]}
     if key not in items:
         raise ValueError(f"Unknown dataset {key!r}; run the list command.")
     item = items[key]
+    if purpose not in {"training", "evaluation"}:
+        raise ValueError("purpose must be 'training' or 'evaluation'.")
+    if purpose == "training" and not item["training_allowed"]:
+        raise PermissionError(
+            f"{key} is catalogued as evaluation-only; training download is blocked."
+        )
     if item["license_review_required"] and not allow_unreviewed:
         raise PermissionError(
             f"{key} needs manual license/terms review. After reviewing the current card, "
@@ -128,6 +134,7 @@ def main():
     fetch = commands.add_parser("download")
     fetch.add_argument("key")
     fetch.add_argument("--revision", default="main", help="Dataset branch, tag or commit to resolve")
+    fetch.add_argument("--purpose", choices=("training", "evaluation"), default="training")
     fetch.add_argument("--allow-unreviewed-license", action="store_true")
     check = commands.add_parser("validate")
     check.add_argument("path", type=Path)
@@ -136,7 +143,7 @@ def main():
         if args.command == "list":
             list_datasets()
         elif args.command == "download":
-            download(args.key, args.allow_unreviewed_license, args.revision)
+            download(args.key, args.allow_unreviewed_license, args.revision, args.purpose)
         else:
             validate_jsonl(args.path)
         return 0
