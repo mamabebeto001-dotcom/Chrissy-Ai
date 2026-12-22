@@ -96,7 +96,7 @@ Install a checkpoint downloaded from your private Hugging Face model repository:
 pip install huggingface_hub
 python scripts/install_chrissy_checkpoint.py --repo YOUR_HF_USERNAME/chrissygpt-kinyarwanda-pilot
 pip install -r backend/requirements-training.txt
-``
+```
 The installer checks that the checkpoint is ChrissyGPT with random initialization
 and the Chrissy byte tokenizer before accepting it. Set `CHRISSY_MODEL_PATH` if
 you use another directory. Restart the backend to load the checkpoint.
@@ -124,3 +124,8 @@ For the complete free-GPU foundation pretraining, instruction-tuning, held-out e
 ## Foundation architecture
 
 See [FOUNDATION_ARCHITECTURE.md](docs/FOUNDATION_ARCHITECTURE.md) for the current system logic, component responsibilities, security boundaries, training pipeline, and remaining production gates.
+
+
+## Free-GPU execution guide
+
+Follow [`docs/FREE_GPU_EXECUTION.md`](docs/FREE_GPU_EXECUTION.md) for the exact Kaggle free-GPU pilot, dataset review, instruction-tuning, held-out evaluation and checkpoint release gates. Kaggle quotas vary; no paid GPU job is required or assumed.
